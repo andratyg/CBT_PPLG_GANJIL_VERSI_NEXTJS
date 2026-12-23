@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme {
+  --color-papan: #243642;
+  --color-kertas: #f5ebdc;
+  --color-kartu: #fbf5ea;
+  --color-bata: #c94a38;
+  --color-bata-tua: #a93a2a;
+  --color-sage: #9bb7b0;
+  --color-teal: #4e7b7d;
+  --color-tinta: #1e293b;
+  --color-garis: #d9cbb4;
+
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-judul: var(--font-fraunces), ui-serif, Georgia, serif;
+}
+
+@layer base {
+  body {
+    background: var(--color-kertas);
+    color: var(--color-tinta);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-teal);
+    outline-offset: 2px;
+  }
+}
