@@ -1,5 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { Window } from "happy-dom";
 import { expect, vi } from "vitest";
 
@@ -24,6 +26,21 @@ export async function nyalakanServer(): Promise<() => Promise<void>> {
   };
 }
 
+// Pembungkus kiriman yang sama dengan yang dipakai React di browser.
+const { encodeReply } = createRequire(import.meta.url)(
+  "next/dist/compiled/react-server-dom-turbopack/client.node",
+) as { encodeReply(isi: unknown[]): Promise<FormData | string> };
+
+/** Id Server Action di hasil build, seperti yang dipakai browser. */
+function idAksi(nama: string): string {
+  const { node } = JSON.parse(
+    readFileSync(".next/server/server-reference-manifest.json", "utf8"),
+  ) as { node: Record<string, { exportedName?: string }> };
+  const id = Object.keys(node).find((k) => node[k].exportedName === nama);
+  if (!id) throw new Error(`Server Action ${nama} tidak ada di build.`);
+  return id;
+}
+
 /**
  * Pengganti browser: menyimpan cookie, mengikuti pengalihan, dan mengirim
  * formulir seperti browser yang JavaScript-nya mati.
@@ -33,6 +50,8 @@ export class Pengunjung {
   alamat = "/";
   status = 0;
   dokumen = new Window().document;
+  /** HTML apa adanya, termasuk data yang dikirim ke komponen browser. */
+  mentah = "";
 
   get teks() {
     return this.dokumen.body.textContent ?? "";
@@ -46,15 +65,39 @@ export class Pengunjung {
     return this.cookie.has(nama);
   }
 
+  private get kepala() {
+    return {
+      cookie: [...this.cookie].map(([k, v]) => `${k}=${v}`).join("; "),
+      origin: SITUS,
+    };
+  }
+
+  /** Meniru fetch dari komponen browser. */
+  api(alamat: string, method: string, isi: unknown) {
+    return fetch(SITUS + alamat, {
+      method,
+      headers: { ...this.kepala, "Content-Type": "application/json" },
+      body: typeof isi === "string" ? isi : JSON.stringify(isi),
+    });
+  }
+
+  /** Meniru komponen browser yang memanggil Server Action langsung. */
+  async aksi(nama: string, ...isian: unknown[]): Promise<string> {
+    const jawaban = await fetch(new URL(this.alamat, SITUS), {
+      method: "POST",
+      redirect: "manual",
+      headers: { ...this.kepala, "Next-Action": idAksi(nama) },
+      body: await encodeReply(isian),
+    });
+    return jawaban.text();
+  }
+
   async buka(alamat: string, kiriman?: FormData): Promise<this> {
     const jawaban = await fetch(new URL(alamat, SITUS), {
       method: kiriman ? "POST" : "GET",
       body: kiriman,
       redirect: "manual",
-      headers: {
-        cookie: [...this.cookie].map(([k, v]) => `${k}=${v}`).join("; "),
-        ...(kiriman && { origin: SITUS }),
-      },
+      headers: this.kepala,
     });
     for (const baris of jawaban.headers.getSetCookie()) {
       const [nama, nilai] = baris.split(";")[0].split("=");
@@ -67,25 +110,34 @@ export class Pengunjung {
     this.alamat = new URL(alamat, SITUS).pathname;
     this.status = jawaban.status;
     const jendela = new Window();
-    jendela.document.write(await jawaban.text());
+    this.mentah = await jawaban.text();
+    jendela.document.write(this.mentah);
     this.dokumen = jendela.document;
     return this;
   }
 
   /** Mengisi formulir yang punya tombol itu, lalu mengirimnya. */
-  async kirim(tombol: string, isian: Record<string, string | File> = {}) {
+  async kirim(
+    tombol: string,
+    isian: Record<string, string | string[] | File> = {},
+  ) {
     const form = [...this.dokumen.querySelectorAll("form")].find((f) =>
       [...f.querySelectorAll("button")].some((b) => b.textContent === tombol),
     );
     if (!form) throw new Error(`Tidak ada tombol "${tombol}" di ${this.alamat}`);
     const data = new FormData();
+    const dikenal = new Set<string>();
     for (const isi of form.querySelectorAll("input, select")) {
-      const { name, value } = isi as unknown as { name: string; value: string };
-      if (name) data.set(name, value);
+      const { name, value, type, checked } = isi as unknown as HTMLInputElement;
+      if (!name) continue;
+      dikenal.add(name);
+      if (type === "checkbox" && !checked) continue;
+      data.append(name, value);
     }
     for (const [nama, nilai] of Object.entries(isian)) {
-      if (!data.has(nama)) throw new Error(`Tidak ada isian "${nama}"`);
-      data.set(nama, nilai);
+      if (!dikenal.has(nama)) throw new Error(`Tidak ada isian "${nama}"`);
+      data.delete(nama);
+      for (const n of [nilai].flat()) data.append(nama, n);
     }
     return this.buka(this.alamat, data);
   }

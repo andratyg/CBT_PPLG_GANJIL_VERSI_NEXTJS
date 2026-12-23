@@ -11,7 +11,7 @@ import {
   jumlahSiswa,
 } from "@/features/rombel/rombel.service";
 import { bacaBarisSiswa } from "@/features/siswa/impor";
-import { bacaExcel, imporSiswa, pratinjau } from "@/features/siswa/impor.service";
+import { imporSiswa, pratinjau } from "@/features/siswa/impor.service";
 import {
   ambilSiswa,
   daftarSiswa,
@@ -19,6 +19,7 @@ import {
   tambahSiswa,
   ubahSiswa,
 } from "@/features/siswa/siswa.service";
+import { bacaExcel } from "@/lib/excel";
 import { db } from "@/lib/firebase-admin";
 
 import { GURU, kosongkanFirestore } from "./bantuan";

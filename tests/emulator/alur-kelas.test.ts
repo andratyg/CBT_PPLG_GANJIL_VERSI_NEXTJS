@@ -1,10 +1,9 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { buatSesi, simpanPengguna } from "@/features/auth/auth.service";
-import { adminAuth, db } from "@/lib/firebase-admin";
+import { db } from "@/lib/firebase-admin";
 
-import { kosongkanFirestore } from "./bantuan";
+import { kosongkanFirestore, masukkanGuru } from "./bantuan";
 import { nyalakanServer, Pengunjung, SITUS } from "./server";
 
 // Satu cerita utuh lewat HTTP, dari guru mengimpor kelas sampai siswa punya
@@ -16,24 +15,7 @@ let matikan: () => Promise<void>;
 
 beforeAll(async () => {
   await kosongkanFirestore();
-  const { uid } = await simpanPengguna({
-    nama: "Bu Alur",
-    email: "alur@contoh.test",
-    peran: "guru",
-    password: "password-tes",
-  });
-  const khusus = await adminAuth().createCustomToken(uid);
-  const jawaban = await fetch(
-    `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=emulator`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: khusus, returnSecureToken: true }),
-    },
-  );
-  const sesi = await buatSesi((await jawaban.json()).idToken);
-  if (!sesi.ok) throw new Error(sesi.alasan);
-  guru.pasangCookie("aksara_guru", sesi.cookie);
+  await masukkanGuru(guru, "alur@contoh.test");
   matikan = await nyalakanServer();
 });
 

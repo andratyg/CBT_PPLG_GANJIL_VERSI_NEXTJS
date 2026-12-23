@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { jawab, PesanPengguna, type HasilAksi } from "@/lib/aksi";
+import { bacaExcel } from "@/lib/excel";
 import { wajibGuru } from "@/lib/sesi";
 
 import {
@@ -11,7 +12,7 @@ import {
   type BarisPratinjau,
   type Masalah,
 } from "./impor";
-import { bacaExcel, imporSiswa, pratinjau } from "./impor.service";
+import { imporSiswa, pratinjau } from "./impor.service";
 
 export type HasilPratinjau =
   | null
@@ -28,11 +29,8 @@ export async function periksaBerkas(
   form: FormData,
 ): Promise<HasilPratinjau> {
   await wajibGuru();
-  const berkas = form.get("berkas");
-  if (!(berkas instanceof File)) return { ok: false, pesan: "Berkas Excel belum dipilih." };
-
   try {
-    const lembar = await bacaExcel(berkas);
+    const lembar = await bacaExcel(form.get("berkas"));
     const { siswa, masalah } = bacaBarisSiswa(lembar, String(form.get("kelas") ?? ""));
     return { ok: true, masalah, ...(await pratinjau(siswa)) };
   } catch (error) {

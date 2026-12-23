@@ -8,8 +8,9 @@ Yang sudah bisa dipakai:
 
 - **Guru:** login tanpa halaman daftar akun, kelola kelas dan siswa, impor siswa dari Excel, buka aktivasi kode per kelas, dan reset kode yang lupa.
 - **Siswa:** pertama masuk pakai NIS selama aktivasi kelasnya dibuka, lalu wajib bikin kode sendiri sebelum bisa membuka halaman lain.
+- **Ujian:** guru bikin ujian dan soalnya (diketik atau impor Excel), lalu membagikan token. Siswa mengerjakan dengan waktu yang dihitung server dan jawaban yang tersimpan otomatis. Pilihan ganda langsung dinilai.
 
-Berikutnya: bikin ujian, hari ujian, lalu nilai.
+Berikutnya: pantau siswa selama ujian, catat pelanggaran, nilai esai, dan ekspor nilai ke Excel.
 
 **Repo ini publik.** Data siswa, kunci Firebase, dan password jangan pernah masuk ke sini.
 
@@ -25,6 +26,7 @@ bun run coba
 Buka http://localhost:3000.
 
 - **Siswa:** NIS `10000001`, kode `10000001`.
+- **Ujian:** token ujian contohnya muncul di terminal, dan juga ada di halaman gurunya.
 - **Guru:** klik "Masuk sebagai guru", lalu `guru@contoh.test` dengan password `contoh-emulator`.
 
 Datanya palsu dan hilang begitu dimatikan.
@@ -36,11 +38,11 @@ Datanya palsu dan hilang begitu dimatikan.
 3. Buka **Authentication**, nyalakan **Email/Password** saja.
 4. Di **Project settings > General**, tambahkan aplikasi web. Salin isinya ke `.env.local` sesuai `.env.example`.
 5. Di **Project settings > Service accounts**, buat private key. Salin `client_email` dan `private_key` dari berkasnya ke `.env.local`, lalu simpan berkas itu di luar folder proyek. Siapa pun yang memegangnya bisa membuka semua data.
-6. Pasang aturan aksesnya:
+6. Pasang aturan akses dan indeksnya:
 
    ```bash
    bunx firebase-tools@15.40.0 login
-   bun run rules:deploy --project ID_PROYEK
+   bun run firestore:deploy --project ID_PROYEK
    ```
 
 7. Buat akun admin pertama. Passwordnya ditanya, jangan ditulis di perintah:
@@ -59,6 +61,20 @@ Sebaiknya buat dua proyek Firebase: satu buat latihan, satu buat data asli.
 2. Cek pratinjaunya, baru simpan. Impor ulang aman: yang sama dilewati, dan kode siswa tidak berubah.
 3. Buka kelasnya, lalu buka aktivasi selama siswa mengganti kode. Selama ditutup, NIS tidak bisa dipakai masuk.
 
+## Membuat ujian
+
+1. Buka **Ujian**, lalu **Bikin ujian**. Isi judul, kelas, durasi, dan jadwalnya kalau ada.
+2. Ketik soalnya, atau impor dari Excel. Kolomnya sama dengan aplikasi lama: Jenis, Pertanyaan, Pilihan A sampai D, Kunci, Bobot. Templatenya bisa diunduh di halaman itu.
+3. Tekan **Buka ujian**, lalu bagikan tokennya ke siswa.
+
+Yang perlu diketahui:
+
+- **Sekali jalan:** jenis "Ujian" cuma bisa dikerjakan sekali. "Kuis latihan" boleh diulang sampai 10 kali.
+- **Internet putus:** jawaban tersimpan di browser siswa tiap diketik, dan ke server tiap menit. Kiriman terakhir masih diterima sampai semenit setelah waktunya habis.
+- **Satu perangkat:** perangkat lain ditolak selama yang pertama masih aktif. Kalau rusak, tunggu 3 menit lalu lanjutkan dari perangkat baru.
+- **Kunci salah:** perbaiki soalnya lalu simpan. Yang sudah mengumpulkan dinilai ulang.
+- **Bobot:** dipakai kalau semua soal mengisinya. Selain itu nilainya dibagi rata.
+
 ## Pasang ke Vercel
 
 1. Import repo ini di [Vercel](https://vercel.com/new).
@@ -74,4 +90,4 @@ Paket gratis Vercel cuma boleh buat pemakaian pribadi yang tidak menghasilkan ua
 | `bun run typecheck` | tipe TypeScript |
 | `bun run lint` | gaya kode |
 | `bun run test` | fungsi kecil, tanpa Firebase |
-| `bun run test:emulator` | aturan Firestore, login, kelas, impor, dan alur lengkap lewat hasil build, ke Firebase Emulator |
+| `bun run test:emulator` | aturan Firestore, login, kelas, impor, ujian, dan alur lengkap lewat hasil build, ke Firebase Emulator |

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { jawab, type HasilAksi } from "@/lib/aksi";
 import { lolosBatasIp } from "@/lib/batas-ip";
+import { hapusSesiUjian } from "@/lib/sesi-ujian";
 import { hapusSesiSiswa, pasangSesiSiswa, wajibSiswaBaru } from "@/lib/sesi-siswa";
 
 import { kodeBaruSchema, masukSiswaSchema } from "./akses.schema";
@@ -45,5 +46,6 @@ export async function gantiKodeSiswa(
 
 export async function keluarSiswa() {
   await hapusSesiSiswa();
+  await hapusSesiUjian();
   redirect("/");
 }

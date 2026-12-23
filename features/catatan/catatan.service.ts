@@ -17,7 +17,9 @@ type Aksi =
   | "hapus-kelas"
   | "hapus-siswa"
   | "reset-kode"
-  | "impor-siswa";
+  | "impor-siswa"
+  | "hapus-ujian"
+  | "nilai-ulang";
 
 /** Ditulis bersama perubahannya, jadi tidak ada perubahan tanpa catatan. */
 export function catat(

@@ -5,10 +5,17 @@ import { wajibGuru } from "@/lib/sesi";
 
 export const metadata: Metadata = { title: "Portal guru" };
 
-const MENYUSUL = [
-  { nama: "Bikin ujian", isi: "Tulis soal satu-satu atau unggah dari Excel." },
-  { nama: "Hari ujian", isi: "Siswa mengerjakan, kamu memantau dari sini." },
-  { nama: "Nilai", isi: "Lihat hasil dan unduh rekap ke Excel." },
+const BAGIAN = [
+  {
+    ke: "/guru/kelas",
+    nama: "Kelas dan siswa",
+    isi: "Isi daftar siswa, buka aktivasi kode, dan reset kode yang lupa.",
+  },
+  {
+    ke: "/guru/ujian",
+    nama: "Ujian",
+    isi: "Bikin soal, bagikan token, dan lihat nilainya.",
+  },
 ];
 
 export default async function BerandaGuru() {
@@ -23,25 +30,18 @@ export default async function BerandaGuru() {
       </h1>
       <p className="mt-2">Kamu masuk sebagai {pengguna.peran}.</p>
 
-      <Link
-        href="/guru/kelas"
-        className="mt-8 block rounded-xl bg-papan p-6 text-kertas transition-colors hover:bg-teal-tua"
-      >
-        <h2 className="font-judul text-2xl font-semibold">Kelas dan siswa</h2>
-        <p className="mt-1">
-          Isi daftar siswa, buka aktivasi kode, dan reset kode yang lupa.
-        </p>
-      </Link>
-
-      <h2 className="mt-10 text-lg font-semibold">Menyusul</h2>
-      <ul className="mt-3 grid gap-4 sm:grid-cols-3">
-        {MENYUSUL.map(({ nama, isi }) => (
-          <li key={nama} className="rounded-xl border border-garis p-5">
-            <h3 className="font-semibold">{nama}</h3>
+      <div className="mt-8 grid gap-5 sm:grid-cols-2">
+        {BAGIAN.map(({ ke, nama, isi }) => (
+          <Link
+            key={ke}
+            href={ke}
+            className="rounded-xl bg-papan p-6 text-kertas transition-colors hover:bg-teal-tua"
+          >
+            <h2 className="font-judul text-2xl font-semibold">{nama}</h2>
             <p className="mt-1">{isi}</p>
-          </li>
+          </Link>
         ))}
-      </ul>
+      </div>
     </main>
   );
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Isian, Kartu } from "@/components/dasar";
 import { FormAksi } from "@/components/form-aksi";
 import { Kembali } from "@/components/kembali";
+import { TautanTombol } from "@/components/tautan";
 import { tambahKelas } from "@/features/rombel/rombel.actions";
 import { daftarRombel, jumlahSiswa } from "@/features/rombel/rombel.service";
 import { wajibGuru } from "@/lib/sesi";
@@ -26,12 +27,7 @@ export default async function HalamanKelas() {
         <h1 className="font-judul text-4xl font-semibold text-papan">
           Kelas dan siswa
         </h1>
-        <Link
-          href="/guru/kelas/impor"
-          className="rounded-full bg-papan px-5 py-2.5 font-semibold text-kertas transition-colors hover:bg-teal-tua"
-        >
-          Impor dari Excel
-        </Link>
+        <TautanTombol href="/guru/kelas/impor">Impor dari Excel</TautanTombol>
       </div>
 
       {kelas.length === 0 ? (

@@ -1,7 +1,5 @@
 import "server-only";
 
-import { readSheet } from "read-excel-file/node";
-
 import { catat, type Pelaku } from "@/features/catatan/catatan.service";
 import { kunciRombel } from "@/features/rombel/rombel.schema";
 import { buatRombel, daftarRombel } from "@/features/rombel/rombel.service";
@@ -11,23 +9,7 @@ import { db } from "@/lib/firebase-admin";
 import { bandingkan, type BarisImpor, type BarisPratinjau } from "./impor";
 import { koleksiSiswa, siswaBaru } from "./siswa.service";
 
-// Di bawah bodySizeLimit di next.config.ts, supaya pesannya sempat muncul.
-const MAKS_BYTE = 3 * 1024 * 1024;
 const PER_KIRIM = 400;
-
-export async function bacaExcel(berkas: File): Promise<unknown[][]> {
-  if (berkas.size === 0) throw new PesanPengguna("Berkas Excel belum dipilih.");
-  if (berkas.size > MAKS_BYTE) {
-    throw new PesanPengguna("Berkasnya lebih dari 3 MB. Hapus gambarnya atau bagi jadi beberapa berkas.");
-  }
-  try {
-    return await readSheet(Buffer.from(await berkas.arrayBuffer()));
-  } catch {
-    throw new PesanPengguna(
-      "Berkasnya tidak bisa dibaca. Simpan dulu sebagai .xlsx tanpa password.",
-    );
-  }
-}
 
 /** Membandingkan isi berkas dengan data yang sudah ada, tanpa menulis apa pun. */
 export async function pratinjau(baris: BarisImpor[]): Promise<{

@@ -1,16 +1,21 @@
 rules_version = '2';
 
 // Semua baca dan tulis lewat server (Admin SDK), yang tidak kena aturan ini.
-// Satu-satunya pengecualian: guru memantau sesi ujian langsung dari browser.
+// Satu-satunya pengecualian: guru memantau sesi di ujian miliknya langsung
+// dari browser.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function guru() {
-      return request.auth != null
-        && request.auth.token.get('peran', '') in ['guru', 'admin'];
+    function peran() {
+      return request.auth == null ? '' : request.auth.token.get('peran', '');
+    }
+
+    function pemilik(kuisId) {
+      return get(/databases/$(database)/documents/kuis/$(kuisId)).data.guruId
+        == request.auth.uid;
     }
 
     match /kuis/{kuisId}/sesi/{sesiId} {
-      allow read: if guru();
+      allow read: if peran() == 'admin' || (peran() == 'guru' && pemilik(kuisId));
       allow write: if false;
     }
 
