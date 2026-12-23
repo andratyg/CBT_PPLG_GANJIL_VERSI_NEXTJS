@@ -4,14 +4,12 @@ Aplikasi ujian dan kuis untuk sekolah. Ditulis ulang dari versi Laravel dengan N
 
 ## Sampai mana
 
-Yang sudah ada baru kerangkanya:
+Yang sudah bisa dipakai:
 
-- halaman beranda, dengan nama sekolah yang diambil dari pengaturan
-- login guru dan admin, tanpa halaman daftar akun
-- portal guru yang masih kosong
-- aturan akses Firestore
+- **Guru:** login tanpa halaman daftar akun, kelola kelas dan siswa, impor siswa dari Excel, buka aktivasi kode per kelas, dan reset kode yang lupa.
+- **Siswa:** pertama masuk pakai NIS selama aktivasi kelasnya dibuka, lalu wajib bikin kode sendiri sebelum bisa membuka halaman lain.
 
-Berikutnya: data kelas dan siswa, bikin ujian, hari ujian, lalu nilai. Siswa belum bisa masuk.
+Berikutnya: bikin ujian, hari ujian, lalu nilai.
 
 **Repo ini publik.** Data siswa, kunci Firebase, dan password jangan pernah masuk ke sini.
 
@@ -24,7 +22,12 @@ bun install
 bun run coba
 ```
 
-Buka http://localhost:3000, lalu masuk sebagai `guru@contoh.test` dengan password `contoh-emulator`. Datanya palsu dan hilang begitu dimatikan.
+Buka http://localhost:3000.
+
+- **Siswa:** NIS `10000001`, kode `10000001`.
+- **Guru:** klik "Masuk sebagai guru", lalu `guru@contoh.test` dengan password `contoh-emulator`.
+
+Datanya palsu dan hilang begitu dimatikan.
 
 ## Pasang ke Firebase
 
@@ -50,6 +53,12 @@ Buka http://localhost:3000, lalu masuk sebagai `guru@contoh.test` dengan passwor
 
 Sebaiknya buat dua proyek Firebase: satu buat latihan, satu buat data asli.
 
+## Mengisi siswa
+
+1. Masuk sebagai guru, buka **Kelas dan siswa**, lalu **Impor dari Excel**. Kolomnya sama dengan aplikasi lama: NIS, NAMA, ROMBEL, RAYON.
+2. Cek pratinjaunya, baru simpan. Impor ulang aman: yang sama dilewati, dan kode siswa tidak berubah.
+3. Buka kelasnya, lalu buka aktivasi selama siswa mengganti kode. Selama ditutup, NIS tidak bisa dipakai masuk.
+
 ## Pasang ke Vercel
 
 1. Import repo ini di [Vercel](https://vercel.com/new).
@@ -65,4 +74,4 @@ Paket gratis Vercel cuma boleh buat pemakaian pribadi yang tidak menghasilkan ua
 | `bun run typecheck` | tipe TypeScript |
 | `bun run lint` | gaya kode |
 | `bun run test` | fungsi kecil, tanpa Firebase |
-| `bun run test:emulator` | aturan Firestore, login, dan hasil build, ke Firebase Emulator |
+| `bun run test:emulator` | aturan Firestore, login, kelas, impor, dan alur lengkap lewat hasil build, ke Firebase Emulator |

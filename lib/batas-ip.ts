@@ -1,0 +1,26 @@
+import "server-only";
+
+import { headers } from "next/headers";
+
+const JENDELA_MS = 10 * 60 * 1000;
+// Satu sekolah biasanya memakai satu IP, jadi harus cukup buat beberapa kelas.
+const MAKS = 300;
+const catatan = new Map<string, { sampai: number; jumlah: number }>();
+
+/**
+ * Rem kasar di memori server supaya orang iseng tidak gampang menghabiskan
+ * jatah baca harian Firestore. Pengaman kode siswa yang sebenarnya ada di
+ * dokumen siswa, bukan di sini.
+ */
+export async function lolosBatasIp(): Promise<boolean> {
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0] ?? "lokal";
+  const kini = Date.now();
+  const lama = catatan.get(ip);
+  if (lama && lama.sampai > kini) {
+    lama.jumlah += 1;
+    return lama.jumlah <= MAKS;
+  }
+  if (catatan.size > 5000) catatan.clear();
+  catatan.set(ip, { sampai: kini + JENDELA_MS, jumlah: 1 });
+  return true;
+}
