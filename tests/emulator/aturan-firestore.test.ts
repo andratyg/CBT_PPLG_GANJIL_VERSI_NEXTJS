@@ -41,7 +41,7 @@ beforeAll(async () => {
   });
   await env.withSecurityRulesDisabled(async (ctx) => {
     for (const jalur of [SESI, ...TERTUTUP]) {
-      await setDoc(doc(ctx.firestore(), jalur), { isi: "rahasia" });
+      await setDoc(doc(ctx.firestore(), jalur), { isi: "rahasia", guruId: "g1" });
     }
   });
 });
@@ -53,11 +53,12 @@ const orang = {
   "akun tanpa peran": () => env.authenticatedContext("x").firestore(),
   "akun dengan peran lain": () =>
     env.authenticatedContext("x", { peran: "siswa" }).firestore(),
+  "guru lain": () => env.authenticatedContext("g2", { peran: "guru" }).firestore(),
   guru: () => env.authenticatedContext("g1", { peran: "guru" }).firestore(),
   admin: () => env.authenticatedContext("a1", { peran: "admin" }).firestore(),
 };
 
-describe.each(["tamu", "akun tanpa peran", "akun dengan peran lain"] as const)(
+describe.each(["tamu", "akun tanpa peran", "akun dengan peran lain", "guru lain"] as const)(
   "%s",
   (siapa) => {
     it("tidak bisa membaca apa pun", async () => {
@@ -73,7 +74,7 @@ describe.each(["tamu", "akun tanpa peran", "akun dengan peran lain"] as const)(
 );
 
 describe.each(["guru", "admin"] as const)("%s", (siapa) => {
-  it("bisa memantau sesi ujian", async () => {
+  it("bisa memantau sesi di ujian miliknya", async () => {
     await assertSucceeds(getDoc(doc(orang[siapa](), SESI)));
     await assertSucceeds(getDocs(collection(orang[siapa](), "kuis/k1/sesi")));
   });

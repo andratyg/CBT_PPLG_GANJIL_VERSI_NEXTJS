@@ -1,0 +1,7 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "sesi", "fieldPath": "jawaban", "indexes": [] },
+    { "collectionGroup": "isi", "fieldPath": "daftar", "indexes": [] }
+  ]
+}

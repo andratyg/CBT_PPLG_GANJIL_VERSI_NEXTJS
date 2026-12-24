@@ -22,7 +22,12 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Susunan: `app/` cuma routing, `features/<nama>/` berisi `.schema.ts` (Zod), `.service.ts` (Firebase Admin), dan `.actions.ts`, `lib/` buat yang dipakai bersama.
 - Alur tulis data: form, action (cek peran lalu Zod), service, Firestore. Browser tidak pernah menulis langsung ke Firestore.
 - Setiap halaman, action, dan route handler guru memanggil `wajibGuru()` atau `wajibAdmin()`. `proxy.ts` bukan pengaman.
+- Halaman dan action siswa memanggil `wajibSiswa()`, yang juga memaksa ganti kode selama kodenya masih NIS.
+- Formulir memakai `components/form-aksi.tsx`, dan action menjawab `HasilAksi`. Kesalahan yang boleh dibaca pengguna dilempar sebagai `PesanPengguna`.
+- Di tes emulator jangan memalsukan `Date.now` selama ada panggilan ke Firestore, karena transaksinya jadi menggantung.
 - Kunci jawaban dan bobot soal tidak boleh sampai ke browser siswa.
+- Waktu ujian dihitung server dari `batasPada` di dokumen sesi. Browser cuma diberi sisa detiknya.
+- Selama ujian, satu siswa cuma boleh menulis sekali tiap menit lewat `/api/ujian/[id]`. Jangan tambah kiriman per jawaban.
 - Jatah gratis Firestore cuma 20 ribu tulisan dan 50 ribu bacaan per hari. Hitung dulu sebelum menambah bacaan atau tulisan yang berulang.
 - Jangan menulis nama sekolah, password, atau kunci di kode. Nama sekolah ada di `pengaturan/umum`.
 - Repo ini publik. Jangan commit nama siswa atau guru asli, NIS, email asli, berkas Excel sekolah, kunci, atau password. Contoh dan tes pakai data karangan.

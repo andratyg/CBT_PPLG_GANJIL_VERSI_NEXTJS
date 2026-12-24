@@ -1,0 +1,81 @@
+import { createHash } from "node:crypto";
+
+import { bobotSoal, HURUF, type Huruf, type Soal } from "./soal.schema";
+
+export type Jawaban = Record<string, string>;
+
+export type Hasil = {
+  benar: number;
+  jumlahPg: number;
+  poin: number;
+  poinMaks: number;
+  /** 0 sampai 100. Kalau ada esai, ini baru nilai sementara. */
+  nilai: number;
+  menungguEsai: boolean;
+};
+
+export function hitungNilai(daftar: Soal[], jawaban: Jawaban): Hasil {
+  const bobot = bobotSoal(daftar);
+  let benar = 0;
+  let jumlahPg = 0;
+  let poin = 0;
+  let poinMaks = 0;
+
+  daftar.forEach((soal, i) => {
+    poinMaks += bobot[i];
+    if (soal.jenis !== "pg") return;
+    jumlahPg += 1;
+    if (jawaban[soal.id] === soal.kunci) {
+      benar += 1;
+      poin += bobot[i];
+    }
+  });
+
+  return {
+    benar,
+    jumlahPg,
+    poin,
+    poinMaks,
+    nilai: poinMaks > 0 ? Math.round((100 * poin) / poinMaks) : 0,
+    menungguEsai: jumlahPg < daftar.length,
+  };
+}
+
+/** Bentuk soal yang boleh dilihat siswa: tanpa kunci dan bobot. */
+export type SoalSiswa = {
+  id: string;
+  pertanyaan: string;
+  /** null buat esai. `huruf` itu huruf aslinya, bukan urutan tampilnya. */
+  pilihan: { huruf: Huruf; teks: string }[] | null;
+};
+
+const undian = (...bagian: string[]) =>
+  createHash("sha256").update(bagian.join("|")).digest("hex");
+
+const acak = <T>(daftar: readonly T[], kunci: (isi: T) => string): T[] =>
+  daftar
+    .map((isi) => ({ isi, nomor: undian(kunci(isi)) }))
+    .sort((a, b) => (a.nomor < b.nomor ? -1 : 1))
+    .map(({ isi }) => isi);
+
+/** Urutannya tetap buat satu sesi, jadi sama lagi setelah halaman dimuat ulang. */
+export function soalUntukSiswa(
+  daftar: Soal[],
+  sesiId: string,
+  diacak: boolean,
+): SoalSiswa[] {
+  const urut = diacak ? acak(daftar, (s) => `${sesiId}|${s.id}`) : daftar;
+  return urut.map((soal) => {
+    if (soal.jenis === "esai") {
+      return { id: soal.id, pertanyaan: soal.pertanyaan, pilihan: null };
+    }
+    const huruf = diacak
+      ? acak(HURUF, (h) => `${sesiId}|${soal.id}|${h}`)
+      : [...HURUF];
+    return {
+      id: soal.id,
+      pertanyaan: soal.pertanyaan,
+      pilihan: huruf.map((h) => ({ huruf: h, teks: soal.pilihan[h] })),
+    };
+  });
+}

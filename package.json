@@ -13,7 +13,7 @@
     "buat-pengguna": "bun --conditions=react-server scripts/buat-pengguna.ts",
     "test": "vitest run --project unit",
     "test:emulator": "bunx firebase-tools@15.40.0 emulators:exec --only auth,firestore --project demo-aksara \"next build && vitest run --project emulator\"",
-    "rules:deploy": "bunx firebase-tools@15.40.0 deploy --only firestore:rules"
+    "firestore:deploy": "bunx firebase-tools@15.40.0 deploy --only firestore"
   },
   "dependencies": {
     "firebase": "13.5.1",
@@ -21,6 +21,7 @@
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "read-excel-file": "9.3.25",
     "server-only": "^0.0.1",
     "zod": "4.6.7"
   },
