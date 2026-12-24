@@ -19,6 +19,8 @@ describe("kode siswa", () => {
 
   it("menerima kode yang wajar", () => {
     expect(cek("kucing7").success).toBe(true);
+    expect(cek("748295").success).toBe(true);
+    expect(cek("90817263").success).toBe(true);
   });
 
   it.each([
@@ -27,6 +29,10 @@ describe("kode siswa", () => {
     ["satu angka diulang", "777777", /gampang ditebak/],
     ["angka urut", "123456", /gampang ditebak/],
     ["angka urut mundur", "987654", /gampang ditebak/],
+    ["tanggal lahir", "170809", /gampang ditebak/],
+    ["tanggal lahir lengkap", "17082009", /gampang ditebak/],
+    ["tanggal lahir dibalik", "20090817", /gampang ditebak/],
+    ["berisi NIS", "a10000001", /gampang ditebak/],
   ])("menolak kode yang %s", (_, kode, pesan) => {
     expect(cek(kode).error?.issues[0].message).toMatch(pesan);
   });

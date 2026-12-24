@@ -49,7 +49,12 @@ export function IsiLembarUjian({
 }) {
   const { jawaban, sisa, status, jawab, kumpulkan, pelanggaran, terakhir, lapor } =
     usePengerjaan(sesi);
-  const pengawasan = usePengawasan(antiContek, { ...sesi, terakhir }, lapor);
+  const mengerjakan = status === "aman" || status === "putus";
+  const pengawasan = usePengawasan(
+    antiContek && mengerjakan,
+    { ...sesi, terakhir },
+    lapor,
+  );
   const [nomor, setNomor] = useState(0);
   const [yakin, setYakin] = useState(false);
 
@@ -57,7 +62,7 @@ export function IsiLembarUjian({
   const kosong = soal.filter((s) => !terisi(s.id)).length;
   const ini = soal[nomor];
 
-  if (status === "mengumpulkan" || status === "diambil-alih") {
+  if (!mengerjakan) {
     return (
       <main className="grid min-h-dvh place-items-center px-4 text-center">
         <div>

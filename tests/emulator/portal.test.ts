@@ -110,6 +110,8 @@ describe("login guru", () => {
     expect(cookie).toMatch(/HttpOnly/i);
     expect(cookie).toMatch(/Secure/i);
     expect(cookie).toMatch(/SameSite=lax/i);
+    // Hilang waktu browser ditutup, karena komputer lab dipakai bergantian.
+    expect(cookie).not.toMatch(/Max-Age|Expires/i);
 
     const sesi = cookie!.split(";")[0];
     const portal = await buka("/guru", sesi);

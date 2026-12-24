@@ -94,3 +94,17 @@ export function hapusLokal(kuisId: string, sesiId: string) {
     // Tidak apa-apa.
   }
 }
+
+/** Komputer lab dipakai bergantian, jadi jawaban siswa lain dibuang. */
+export function buangPunyaLain(nis: string) {
+  try {
+    for (const nama of Object.keys(localStorage)) {
+      const [awalan, , sesiId] = nama.split(":");
+      if (awalan === "aksara" && !sesiId?.startsWith(`${nis}-`)) {
+        localStorage.removeItem(nama);
+      }
+    }
+  } catch {
+    // Tidak apa-apa.
+  }
+}

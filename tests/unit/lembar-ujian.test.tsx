@@ -464,6 +464,44 @@ describe("anti-contek", () => {
     expect(laporan()).toHaveLength(0);
   });
 
+  it("tombol kembali selagi mengumpulkan tidak memutus pengirimannya", async () => {
+    const muatUlang = vi.spyOn(window.location, "reload").mockImplementation(() => {});
+    await pasangTerawasi();
+    server = () => Promise.reject(new TypeError("offline"));
+    fireEvent.click(screen.getByRole("button", { name: "Kumpulkan" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ya, kumpulkan" }));
+    fireEvent(window, new Event("popstate"));
+    server = () => Response.json({ selesai: true });
+    await maju(5);
+    expect(muatUlang).not.toHaveBeenCalled();
+    expect(replace).toHaveBeenCalledWith("/siswa/ujian/k1/hasil");
+    muatUlang.mockRestore();
+  });
+
+  it("layar tidak dibiarkan mati sendiri, karena itu terhitung pindah tab", async () => {
+    const release = vi.fn(async () => {});
+    const request = vi.fn(async () => ({ release }));
+    vi.stubGlobal("navigator", { wakeLock: { request } });
+    await pasangTerawasi();
+    expect(request).toHaveBeenCalledExactlyOnceWith("screen");
+
+    // Browser melepasnya sendiri begitu tabnya ditinggal, jadi diminta lagi.
+    await sembunyikan();
+    expect(request).toHaveBeenCalledTimes(2);
+
+    release.mockClear();
+    cleanup();
+    expect(release).toHaveBeenCalledOnce();
+  });
+
+  it("browser yang menolak menjaga layar tetap bisa dipakai ujian", async () => {
+    vi.stubGlobal("navigator", {
+      wakeLock: { request: () => Promise.reject(new Error("baterai tipis")) },
+    });
+    await pasangTerawasi();
+    expect(screen.getByText("Satu?")).toBeTruthy();
+  });
+
   it("pelanggaran yang belum terkirim tidak hilang karena memuat ulang", async () => {
     await pasangTerawasi();
     const normal = server;

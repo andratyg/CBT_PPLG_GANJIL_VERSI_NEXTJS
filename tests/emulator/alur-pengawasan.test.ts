@@ -9,7 +9,7 @@ import { imporSiswa } from "@/features/siswa/impor.service";
 import { SOAL_CONTOH } from "@/tests/akun-contoh";
 
 import { GURU, kosongkanFirestore, masukkanGuru } from "./bantuan";
-import { nyalakanServer, Pengunjung } from "./server";
+import { jedaKiriman, nyalakanServer, Pengunjung } from "./server";
 
 // Satu cerita lewat HTTP: siswa melanggar sampai dihentikan, guru membuka
 // lagi, menilai esai, lalu mengunduh nilai dan cadangan.
@@ -25,9 +25,6 @@ let token: string;
 
 const kirimJawaban = (tujuan: string, isi: object) =>
   ani.api(`/api/ujian/${ujian}${tujuan}`, "POST", { urut: 1, jawaban: JAWABAN, ...isi });
-
-/** Lewat dari jeda minimal antarkiriman di server. */
-const jedaKiriman = () => new Promise((r) => setTimeout(r, 1600));
 
 async function mulai(tombol: string) {
   await ani.buka(`/siswa/token/${token}`);

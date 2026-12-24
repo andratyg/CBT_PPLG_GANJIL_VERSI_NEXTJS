@@ -25,11 +25,11 @@ export const sesiHilang = () =>
 export async function bacaKiriman<Skema extends z.ZodType>(
   request: Request,
   kuisId: string,
-  { rem, skema }: { rem?: string; skema: Skema },
+  { rem, skema }: { rem: string; skema: Skema },
 ): Promise<Response | { sesi: PegangSesi; kiriman: z.infer<Skema> }> {
   const sesi = await sesiUjianBrowser(kuisId);
   if (!sesi) return sesiHilang();
-  if (rem && terlaluSering(`${rem}:${kuisId}:${sesi.sesiId}`)) {
+  if (terlaluSering(`${rem}:${kuisId}:${sesi.sesiId}`)) {
     return new Response(null, { status: 429 });
   }
 

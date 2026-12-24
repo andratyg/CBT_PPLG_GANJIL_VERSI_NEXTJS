@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Kartu } from "@/components/dasar";
 import { Kembali } from "@/components/kembali";
 import { kuisUntukSiswa } from "@/features/kuis/kuis.service";
+import { BersihkanLokal } from "@/features/pengerjaan/bersihkan-lokal";
 import { sesiTerakhir } from "@/features/pengerjaan/sesi.service";
 import { wajibSiswa } from "@/lib/sesi-siswa";
 import { waktuWib } from "@/lib/waktu";
@@ -41,6 +42,7 @@ export default async function HalamanHasil({
             </p>
           ) : (
             <>
+              <BersihkanLokal nis={siswa.nis} kuisId={id} sesiId={sesi.id} />
               <p>
                 Jawabanmu sudah terkumpul
                 {sesi.dikumpulkanPada && `, ${waktuWib(sesi.dikumpulkanPada)}`}.

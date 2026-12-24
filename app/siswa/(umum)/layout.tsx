@@ -1,4 +1,5 @@
 import { keluarSiswa } from "@/features/akses-siswa/akses.actions";
+import { BersihkanLokal } from "@/features/pengerjaan/bersihkan-lokal";
 import { siswaSekarang } from "@/lib/sesi-siswa";
 
 // Pengecekannya ada di tiap halaman, karena halaman ganti kode punya syarat
@@ -8,6 +9,7 @@ export default async function TataLetakSiswa({ children }: LayoutProps<"/siswa">
 
   return (
     <>
+      {siswa && <BersihkanLokal nis={siswa.nis} />}
       <header className="bg-papan text-kertas">
         <form
           action={keluarSiswa}

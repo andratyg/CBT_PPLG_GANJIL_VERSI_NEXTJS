@@ -8,6 +8,9 @@ import { expect, vi } from "vitest";
 const PORT = 3100;
 export const SITUS = `http://localhost:${PORT}`;
 
+/** Lewat dari jeda minimal antarkiriman di server. */
+export const jedaKiriman = () => new Promise((r) => setTimeout(r, 1600));
+
 /** Menyalakan hasil `next build` sungguhan. Mengembalikan fungsi mematikannya. */
 export async function nyalakanServer(): Promise<() => Promise<void>> {
   const server = spawn(
@@ -31,11 +34,22 @@ const { encodeReply } = createRequire(import.meta.url)(
   "next/dist/compiled/react-server-dom-turbopack/client.node",
 ) as { encodeReply(isi: unknown[]): Promise<FormData | string> };
 
+const daftarAksi = () =>
+  (
+    JSON.parse(readFileSync(".next/server/server-reference-manifest.json", "utf8")) as {
+      node: Record<string, { exportedName?: string }>;
+    }
+  ).node;
+
+/** Nama semua Server Action di hasil build, urut abjad. */
+export const semuaAksi = () =>
+  Object.values(daftarAksi())
+    .map(({ exportedName }) => exportedName ?? "?")
+    .sort();
+
 /** Id Server Action di hasil build, seperti yang dipakai browser. */
 function idAksi(nama: string): string {
-  const { node } = JSON.parse(
-    readFileSync(".next/server/server-reference-manifest.json", "utf8"),
-  ) as { node: Record<string, { exportedName?: string }> };
+  const node = daftarAksi();
   const id = Object.keys(node).find((k) => node[k].exportedName === nama);
   if (!id) throw new Error(`Server Action ${nama} tidak ada di build.`);
   return id;
@@ -53,6 +67,11 @@ export class Pengunjung {
   /** HTML apa adanya, termasuk data yang dikirim ke komponen browser. */
   mentah = "";
 
+  /** Sama seperti `mentah`, tanpa garis miring yang menyamarkan nama kolomnya. */
+  get data() {
+    return this.mentah.replaceAll("\\", "");
+  }
+
   get teks() {
     return this.dokumen.body.textContent ?? "";
   }
@@ -63,6 +82,10 @@ export class Pengunjung {
 
   punyaCookie(nama: string) {
     return this.cookie.has(nama);
+  }
+
+  isiCookie(nama: string) {
+    return this.cookie.get(nama);
   }
 
   private get kepala() {

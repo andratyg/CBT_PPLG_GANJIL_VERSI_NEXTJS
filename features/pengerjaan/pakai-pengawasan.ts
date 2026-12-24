@@ -57,10 +57,28 @@ export function usePengawasan(
     const kembali = () => {
       diLuar.current = false;
     };
+    // Layar HP yang mati sendiri waktu siswa membaca soal terhitung pindah tab.
+    // Browser melepasnya tiap tabnya ditinggal, jadi diminta lagi waktu kembali.
+    let penjaga: WakeLockSentinel | undefined;
+    const jagaLayar = async () => {
+      try {
+        const baru = await navigator.wakeLock.request("screen");
+        if (signal.aborted) return void baru.release();
+        void penjaga?.release();
+        penjaga = baru;
+      } catch {
+        // Browser lama, atau baterainya tipis. Ujiannya tetap jalan.
+      }
+    };
+    void jagaLayar();
 
     document.addEventListener(
       "visibilitychange",
-      () => (document.hidden ? keluar("pindah-tab") : kembali()),
+      () => {
+        if (document.hidden) return keluar("pindah-tab");
+        kembali();
+        void jagaLayar();
+      },
       { signal },
     );
     window.addEventListener(
@@ -97,6 +115,7 @@ export function usePengawasan(
     return () => {
       clearTimeout(tunggu);
       kendali.abort();
+      void penjaga?.release();
       style.overscrollBehavior = "";
     };
   }, [diawasi]);

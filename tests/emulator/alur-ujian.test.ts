@@ -8,7 +8,7 @@ import { imporSiswa } from "@/features/siswa/impor.service";
 import { db } from "@/lib/firebase-admin";
 
 import { GURU, kosongkanFirestore, masukkanGuru } from "./bantuan";
-import { nyalakanServer, Pengunjung } from "./server";
+import { jedaKiriman, nyalakanServer, Pengunjung } from "./server";
 
 // Satu cerita lewat HTTP: guru membuat ujian dari Excel, siswa mengerjakan,
 // lalu nilainya muncul di dua sisi. Urutan tesnya penting.
@@ -151,9 +151,14 @@ describe("siswa mengerjakan", () => {
     expect((await ani.api(alamat, "PUT", { urut: 2, jawaban })).status).toBe(429);
 
     const kumpul = `${alamat}/kumpul`;
-    expect((await ani.api(kumpul, "POST", "bukan json")).status).toBe(400);
-    expect((await ani.api(kumpul, "POST", { urut: 1, jawaban: { x: 1 } })).status).toBe(400);
-    expect((await ani.api(kumpul, "POST", "x".repeat(900 * 1024))).status).toBe(413);
+    for (const [isi, status] of [
+      ["bukan json", 400],
+      [{ urut: 1, jawaban: { x: 1 } }, 400],
+      ["x".repeat(900 * 1024), 413],
+    ] as const) {
+      expect((await ani.api(kumpul, "POST", isi)).status).toBe(status);
+      await jedaKiriman();
+    }
     expect((await budi.api(kumpul, "POST", { urut: 1, jawaban })).status).toBe(409);
   });
 

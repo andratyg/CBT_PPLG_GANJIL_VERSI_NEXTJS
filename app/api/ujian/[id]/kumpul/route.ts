@@ -7,7 +7,10 @@ export async function POST(
   { params }: RouteContext<"/api/ujian/[id]/kumpul">,
 ) {
   const { id } = await params;
-  const isi = await bacaKiriman(request, id, { skema: kirimanSchema });
+  const isi = await bacaKiriman(request, id, {
+    rem: "kumpul",
+    skema: kirimanSchema,
+  });
   if (isi instanceof Response) return isi;
   const { sesiId, kunci } = isi.sesi;
   const terkumpul = await kumpulkan(id, sesiId, kunci, isi.kiriman);

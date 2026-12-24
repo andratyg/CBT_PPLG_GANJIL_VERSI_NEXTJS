@@ -32,7 +32,7 @@ export default async function HalamanGantiKode() {
           minLength={6}
           maxLength={50}
           autoComplete="new-password"
-          bantuan="Minimal 6 karakter, campur huruf dan angka."
+          bantuan="Minimal 6 karakter, campur huruf dan angka. Jangan pakai tanggal lahir."
         />
         <Isian
           label="Ketik sekali lagi"
