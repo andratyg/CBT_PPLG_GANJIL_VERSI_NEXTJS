@@ -12,7 +12,8 @@ type Panggilan = { alamat: string; metode: string; isi: { urut: number; jawaban:
 let panggilan: Panggilan[];
 let server: (p: Panggilan) => Response | Promise<Response>;
 
-const ok = (sisaDetik = 600, selesai = false) => Response.json({ sisaDetik, selesai });
+const ok = (sisaDetik = 600, selesai = false, pelanggaran = 0) =>
+  Response.json({ sisaDetik, selesai, pelanggaran });
 const maju = (detik: number) => act(() => vi.advanceTimersByTimeAsync(detik * 1000));
 const kiriman = (metode: string) => panggilan.filter((p) => p.metode === metode);
 
@@ -41,6 +42,9 @@ const pasang = (ubahan = {}) =>
       sesiId="111-1"
       judul="UTS"
       sisaDetik={600}
+      pelanggaran={0}
+      antiContek={false}
+      maksPelanggaran={3}
       server={{ urut: 0, jawaban: {} }}
       soal={[
         {
@@ -158,5 +162,160 @@ describe("lembar ujian", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ya, kumpulkan" }));
     await maju(1);
     expect(kiriman("POST")).toHaveLength(1);
+  });
+});
+
+describe("anti-contek", () => {
+  let penuh: boolean;
+  const laporan = () => panggilan.filter((p) => p.alamat.endsWith("/pelanggaran"));
+  const tekan = async (nama: string) => {
+    fireEvent.click(screen.getByRole("button", { name: nama }));
+    await maju(0);
+  };
+  async function pasangTerawasi(ubahan = {}) {
+    pasang({ antiContek: true, ...ubahan });
+    await tekan("Masuk layar penuh");
+  }
+  function keluarLayarPenuh() {
+    penuh = false;
+    fireEvent(document, new Event("fullscreenchange"));
+  }
+
+  beforeEach(() => {
+    penuh = false;
+    for (const [nama, get] of [
+      ["fullscreenEnabled", () => true],
+      ["fullscreenElement", () => (penuh ? document.documentElement : null)],
+    ] as const) {
+      Object.defineProperty(document, nama, { configurable: true, get });
+    }
+    document.documentElement.requestFullscreen = async () => {
+      penuh = true;
+    };
+    document.exitFullscreen = async () => {
+      penuh = false;
+    };
+    let tercatat = 0;
+    server = (p) => {
+      const { jenis } = p.isi as { jenis?: string[] };
+      tercatat += jenis?.length ?? 0;
+      return ok(600, tercatat >= 3, tercatat);
+    };
+  });
+
+  it("soal baru tampil setelah layar penuh, dan keluar lagi waktu selesai", async () => {
+    pasang({ antiContek: true });
+    expect(screen.queryByText("Satu?")).toBeNull();
+    await tekan("Masuk layar penuh");
+    expect(penuh).toBe(true);
+    expect(screen.getByText("Satu?")).toBeTruthy();
+    cleanup();
+    expect(penuh).toBe(false);
+  });
+
+  it("browser yang menolak layar penuh tidak membuka soal", async () => {
+    document.documentElement.requestFullscreen = () => Promise.reject(new Error("tidak"));
+    pasang({ antiContek: true });
+    await tekan("Masuk layar penuh");
+    expect(screen.queryByText("Satu?")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toMatch(/menolak layar penuh/);
+  });
+
+  it("satu gerakan dihitung sekali, dilaporkan bersama jawaban, dan soal ditutup", async () => {
+    await pasangTerawasi();
+    fireEvent.click(screen.getByRole("radio", { name: /ani/ }));
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    fireEvent(document, new Event("visibilitychange"));
+    fireEvent(window, new Event("blur"));
+    keluarLayarPenuh();
+    Object.defineProperty(document, "hidden", { configurable: true, value: false });
+    await maju(1);
+
+    expect(laporan()).toHaveLength(1);
+    expect(laporan()[0].isi).toEqual({
+      urut: 1,
+      jawaban: { aaaaaaaa: "A" },
+      jenis: ["pindah-tab"],
+      dasar: 0,
+    });
+    expect(screen.queryByText("Satu?")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toMatch(/Pindah tab.*1 dari 3/);
+    await tekan("Kembali ke ujian");
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: /ani/ }).checked).toBe(true);
+  });
+
+  it("salin tempel dicegah dan dicatat", async () => {
+    await pasangTerawasi();
+    const tempel = new Event("paste", { cancelable: true, bubbles: true });
+    fireEvent(document.body, tempel);
+    await maju(1);
+    expect(tempel.defaultPrevented).toBe(true);
+    expect(laporan()[0].isi).toMatchObject({ jenis: ["salin-tempel"] });
+  });
+
+  it("setelah batasnya tercapai langsung ke hasil", async () => {
+    await pasangTerawasi();
+    for (let i = 0; i < 3; i++) {
+      keluarLayarPenuh();
+      await maju(3);
+      if (i < 2) await tekan("Kembali ke ujian");
+    }
+    expect(laporan()).toHaveLength(3);
+    expect(replace).toHaveBeenCalledWith("/siswa/ujian/k1/hasil");
+  });
+
+  it("pelanggaran saat internet putus menyusul, tanpa dihitung dua kali", async () => {
+    await pasangTerawasi();
+    const normal = server;
+    server = () => Promise.reject(new TypeError("offline"));
+    keluarLayarPenuh();
+    await maju(3);
+    await tekan("Kembali ke ujian");
+    keluarLayarPenuh();
+    await maju(3);
+    server = normal;
+    await maju(20);
+    expect(laporan().at(-1)!.isi).toMatchObject({
+      jenis: ["keluar-layar-penuh", "keluar-layar-penuh"],
+      dasar: 0,
+    });
+    const jumlah = laporan().length;
+    await maju(120);
+    expect(laporan()).toHaveLength(jumlah);
+    expect(screen.getByRole("alert").textContent).toMatch(/2 dari 3/);
+  });
+
+  it("melanggar selagi menyimpan menunggu giliran, tidak dikirim berbarengan", async () => {
+    await pasangTerawasi();
+    const normal = server;
+    let [berjalan, terbanyak] = [0, 0];
+    server = async (p) => {
+      terbanyak = Math.max(terbanyak, ++berjalan);
+      await new Promise((r) => setTimeout(r, 5000));
+      berjalan -= 1;
+      return normal(p);
+    };
+    while (panggilan.length === 0) await maju(1);
+    keluarLayarPenuh();
+    await maju(20);
+    expect(laporan()).toHaveLength(1);
+    expect(terbanyak).toBe(1);
+  });
+
+  it("memuat ulang halaman bukan pelanggaran", async () => {
+    await pasangTerawasi();
+    fireEvent(window, new Event("pagehide"));
+    keluarLayarPenuh();
+    await maju(3);
+    expect(laporan()).toHaveLength(0);
+  });
+
+  it("tanpa anti-contek tidak ada yang diawasi", async () => {
+    pasang();
+    fireEvent(document.body, new Event("paste", { cancelable: true, bubbles: true }));
+    fireEvent(document, new Event("fullscreenchange"));
+    await maju(3);
+    expect(laporan()).toHaveLength(0);
+    expect(screen.getByText("Satu?")).toBeTruthy();
   });
 });

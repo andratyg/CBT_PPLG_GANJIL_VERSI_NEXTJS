@@ -6,21 +6,36 @@ import { Timestamp, type DocumentSnapshot } from "firebase-admin/firestore";
 
 import type { SiswaMasuk } from "@/features/akses-siswa/akses.schema";
 import { statusAkses, type Kuis } from "@/features/kuis/kuis.schema";
-import { ambilSoal, dokumenSoal, koleksiKuis } from "@/features/kuis/kuis.service";
+import {
+  ambilSoal,
+  dokumenSoal,
+  koleksiKuis,
+  kuisUntukSiswa,
+} from "@/features/kuis/kuis.service";
 import { hitungNilai } from "@/features/kuis/nilai";
 import { PesanPengguna } from "@/lib/aksi";
 import { db } from "@/lib/firebase-admin";
 import { waktuWib } from "@/lib/waktu";
 
-import type { JawabanSimpan, Kiriman, Sesi } from "./pengerjaan.schema";
+import type {
+  JawabanSimpan,
+  JenisPelanggaran,
+  Kiriman,
+  Laporan,
+  Sesi,
+} from "./pengerjaan.schema";
 
 /** Jeda internet setelah waktu habis yang masih diterima. */
 const TOLERANSI_MS = 60 * 1000;
+/** Kalau guru yang menghentikan, browser siswa baru tahu di kiriman berikutnya. */
+const TOLERANSI_DIHENTIKAN_MS = 90 * 1000;
 /** Lewat dari ini tanpa kabar, perangkat lain boleh melanjutkan. */
 const PERANGKAT_MATI_MS = 150 * 1000;
 const MAKS_PERCOBAAN = 10;
+/** Supaya dokumen sesi tidak membengkak kalau batasnya 0. */
+const MAKS_CATATAN = 100;
 
-const koleksiSesi = (kuisId: string) =>
+export const koleksiSesi = (kuisId: string) =>
   koleksiKuis().doc(kuisId).collection("sesi");
 
 // Guru boleh membaca dokumen sesi dari browser, jadi yang disimpan hash-nya.
@@ -29,7 +44,7 @@ const hashKunci = (kunci: string) =>
 
 const tanggal = (nilai: Timestamp | null) => nilai?.toDate() ?? null;
 
-function jadiSesi(dokumen: DocumentSnapshot): Sesi {
+export function jadiSesi(dokumen: DocumentSnapshot): Sesi {
   const isi = dokumen.data()!;
   return {
     id: dokumen.id,
@@ -44,6 +59,16 @@ function jadiSesi(dokumen: DocumentSnapshot): Sesi {
     jawaban: isi.jawaban,
     urut: isi.urut,
     hasil: isi.hasil,
+    nilaiEsai: isi.nilaiEsai ?? {},
+    pelanggaran: (isi.pelanggaran ?? []).map(
+      ({ jenis, pada }: { jenis: JenisPelanggaran; pada: Timestamp }) => ({
+        jenis,
+        pada: pada.toDate(),
+      }),
+    ),
+    dihentikan: isi.dihentikan
+      ? { ...isi.dihentikan, pada: isi.dihentikan.pada.toDate() }
+      : null,
   };
 }
 
@@ -99,9 +124,12 @@ export async function mulaiSesi(
         kunciBrowser !== null &&
         lama.get("kunciPerangkat") === hashKunci(kunciBrowser);
       const diam = kini - lama.get("tandaTerakhir").toMillis();
-      if (!perangkatSama && diam < PERANGKAT_MATI_MS) {
+      // kunciPerangkat kosong berarti guru sudah mengizinkan pindah.
+      const terpakai =
+        lama.get("kunciPerangkat") !== null && diam < PERANGKAT_MATI_MS;
+      if (!perangkatSama && terpakai) {
         throw new PesanPengguna(
-          "Ujianmu sedang terbuka di perangkat lain. Kalau perangkat itu bermasalah, tunggu 3 menit lalu coba lagi.",
+          "Ujianmu sedang terbuka di perangkat lain. Minta gurumu mengizinkan pindah, atau tunggu 3 menit lalu coba lagi.",
         );
       }
       const kunci = perangkatSama ? kunciBrowser : randomBytes(24).toString("base64url");
@@ -141,6 +169,9 @@ export async function mulaiSesi(
       jawaban: {},
       urut: 0,
       hasil: null,
+      nilaiEsai: {},
+      pelanggaran: [],
+      dihentikan: null,
     });
     return { selesai: false, sesiId: dokumen.id, kunci };
   });
@@ -162,33 +193,71 @@ export async function ambilSesi(
 const lewat = (dokumen: DocumentSnapshot, kini: number) =>
   kini - dokumen.get("batasPada").toMillis();
 
-/** Satu bacaan dan satu tulisan, dipanggil tiap menit per siswa. */
+const toleransi = (dokumen: DocumentSnapshot) =>
+  dokumen.get("dihentikan") ? TOLERANSI_DIHENTIKAN_MS : TOLERANSI_MS;
+
+/**
+ * Satu bacaan dan satu tulisan, dipanggil tiap menit per siswa. `laporan` cuma
+ * ada waktu terjadi pelanggaran. Kalau batasnya tercapai, sesinya langsung
+ * ditutup dan dinilai di sini, jadi tidak bergantung pada browser siswa.
+ */
 export async function simpanJawaban(
   kuisId: string,
   sesiId: string,
   kunci: string,
   { jawaban, urut }: Kiriman,
+  laporan?: Laporan,
 ): Promise<JawabanSimpan | null> {
+  const kuis = laporan ? await kuisUntukSiswa(kuisId) : null;
+
   return db().runTransaction(async (tx) => {
     const dokumen = await tx.get(koleksiSesi(kuisId).doc(sesiId));
     if (!cocokPerangkat(dokumen, kunci)) return null;
     const kini = Date.now();
-    const terlewat = lewat(dokumen, kini);
-    const selesai = dokumen.get("status") === "selesai";
+    const pada = Timestamp.fromMillis(kini);
+    const sisaMs = Math.max(0, -lewat(dokumen, kini));
+    const sisaDetik = Math.ceil(sisaMs / 1000);
+    const lama = dokumen.get("pelanggaran") ?? [];
 
-    if (!selesai && terlewat <= 0) {
-      tx.update(dokumen.ref, {
-        tandaTerakhir: Timestamp.fromMillis(kini),
-        ...(urut > dokumen.get("urut") && { jawaban, urut }),
-      });
+    if (dokumen.get("status") === "selesai" || sisaMs === 0) {
+      const selesai = dokumen.get("status") === "selesai";
+      return { selesai, sisaDetik, pelanggaran: lama.length };
     }
-    return { selesai, sisaDetik: Math.max(0, Math.ceil(-terlewat / 1000)) };
+
+    const baru =
+      laporan && kuis?.antiContek
+        ? laporan.jenis.slice(Math.max(0, lama.length - laporan.dasar))
+        : [];
+    const pelanggaran = [...lama, ...baru.map((jenis) => ({ jenis, pada }))].slice(
+      0,
+      MAKS_CATATAN,
+    );
+    const terbaru = urut > dokumen.get("urut") ? { jawaban, urut } : {};
+    const batas = kuis?.antiContek ? kuis.maksPelanggaran : 0;
+    const selesai = batas > 0 && pelanggaran.length >= batas;
+    const soal = selesai ? await tx.get(dokumenSoal(kuisId)) : null;
+
+    tx.update(dokumen.ref, {
+      tandaTerakhir: pada,
+      ...terbaru,
+      ...(baru.length > 0 && { pelanggaran }),
+      ...(soal && {
+        status: "selesai",
+        dikumpulkanPada: pada,
+        dihentikan: { oleh: "pelanggaran", pada, sisaMs },
+        hasil: hitungNilai(
+          soal.get("daftar"),
+          terbaru.jawaban ?? dokumen.get("jawaban"),
+        ),
+      }),
+    });
+    return { selesai, sisaDetik, pelanggaran: pelanggaran.length };
   });
 }
 
 /**
  * Menutup sesi dan menilainya. Aman kalau terpanggil dua kali. Kiriman yang
- * terlambat lebih dari semenit diabaikan, jadi yang dinilai jawaban terakhir
+ * terlambat melewati toleransi diabaikan, jadi yang dinilai jawaban terakhir
  * yang tersimpan sebelum waktunya habis.
  */
 export async function kumpulkan(
@@ -207,7 +276,7 @@ export async function kumpulkan(
 
     const kini = Date.now();
     const pakaiKiriman =
-      lewat(dokumen, kini) <= TOLERANSI_MS && kiriman.urut >= dokumen.get("urut");
+      lewat(dokumen, kini) <= toleransi(dokumen) && kiriman.urut >= dokumen.get("urut");
     const jawaban = pakaiKiriman ? kiriman.jawaban : dokumen.get("jawaban");
     tx.update(dokumen.ref, {
       status: "selesai",
@@ -223,7 +292,7 @@ export async function kumpulkan(
 async function tutupYangLewat(kuisId: string, docs: DocumentSnapshot[]) {
   const kini = Date.now();
   const perluDitutup = (d: DocumentSnapshot) =>
-    d.get("status") === "mengerjakan" && lewat(d, kini) > TOLERANSI_MS;
+    d.get("status") === "mengerjakan" && lewat(d, kini) > toleransi(d);
   const terlantar = docs.filter(perluDitutup);
   if (terlantar.length === 0) return false;
 
@@ -253,13 +322,23 @@ export async function semuaSesi(kuisId: string): Promise<Sesi[]> {
   return docs.map(jadiSesi);
 }
 
-export async function sesiTerakhir(
-  kuisId: string,
-  nis: string,
-): Promise<Sesi | null> {
-  const milikSiswa = koleksiSesi(kuisId).where("nis", "==", nis);
-  let { docs } = await milikSiswa.get();
-  if (await tutupYangLewat(kuisId, docs)) ({ docs } = await milikSiswa.get());
-  const dokumen = terakhir(docs);
-  return dokumen ? jadiSesi(dokumen) : null;
+/** Semua percobaan satu siswa, dari yang pertama. */
+export async function sesiSiswa(kuisId: string, nis: string): Promise<Sesi[]> {
+  const miliknya = koleksiSesi(kuisId).where("nis", "==", nis);
+  let { docs } = await miliknya.get();
+  if (await tutupYangLewat(kuisId, docs)) ({ docs } = await miliknya.get());
+  return docs.map(jadiSesi).sort((a, b) => a.percobaan - b.percobaan);
+}
+
+export const sesiTerakhir = async (kuisId: string, nis: string) =>
+  (await sesiSiswa(kuisId, nis)).at(-1) ?? null;
+
+/** Siswa lain yang esainya masih menunggu dinilai. */
+export async function esaiBerikutnya(kuisId: string, nis: string): Promise<Sesi | null> {
+  const { docs } = await koleksiSesi(kuisId)
+    .where("hasil.menungguEsai", "==", true)
+    // Satu siswa paling banyak punya MAKS_PERCOBAAN sesi.
+    .limit(MAKS_PERCOBAAN + 1)
+    .get();
+  return docs.map(jadiSesi).find((s) => s.nis !== nis) ?? null;
 }

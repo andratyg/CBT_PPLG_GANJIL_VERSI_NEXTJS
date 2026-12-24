@@ -45,6 +45,13 @@ export default async function HalamanHasil({
                 Jawabanmu sudah terkumpul
                 {sesi.dikumpulkanPada && `, ${waktuWib(sesi.dikumpulkanPada)}`}.
               </p>
+              {sesi.dihentikan && (
+                <p className="mt-2 text-bata-tua">
+                  {sesi.dihentikan.oleh === "guru"
+                    ? "Ujianmu dihentikan gurumu."
+                    : "Ujianmu dikumpulkan otomatis karena batas pelanggarannya tercapai. Kalau ini salah paham, bilang ke gurumu."}
+                </p>
+              )}
               {kuis.tampilkanNilai ? (
                 <>
                   <p className="mt-4 font-judul text-7xl font-semibold text-papan">

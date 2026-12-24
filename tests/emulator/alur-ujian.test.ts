@@ -177,9 +177,10 @@ describe("siswa mengerjakan", () => {
     await db()
       .doc(`kuis/${ujian}/sesi/${BUDI}-1`)
       .update({ batasPada: Timestamp.fromMillis(Date.now() - 120_000) });
-    expect((await budi.buka(`/siswa/ujian/${ujian}`)).alamat).toBe(
-      `/siswa/ujian/${ujian}/hasil`,
-    );
+    // Halamannya tetap terbuka dengan sisa 0, supaya browser langsung mengumpulkan.
+    await budi.buka(`/siswa/ujian/${ujian}`);
+    expect(budi.mentah).toContain('\\"sisaDetik\\":0');
+    await budi.buka(`/siswa/ujian/${ujian}/hasil`);
     expect(budi.teks).toContain("2 dari 2 pilihan ganda benar");
   });
 

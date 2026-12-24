@@ -11,6 +11,7 @@
     "coba": "bunx firebase-tools@15.40.0 emulators:exec --only auth,firestore --project demo-aksara \"bun run coba:isi && next dev\"",
     "coba:isi": "bun --conditions=react-server scripts/isi-contoh.ts",
     "buat-pengguna": "bun --conditions=react-server scripts/buat-pengguna.ts",
+    "pulihkan": "bun --conditions=react-server scripts/pulihkan.ts",
     "test": "vitest run --project unit",
     "test:emulator": "bunx firebase-tools@15.40.0 emulators:exec --only auth,firestore --project demo-aksara \"next build && vitest run --project emulator\"",
     "firestore:deploy": "bunx firebase-tools@15.40.0 deploy --only firestore"
@@ -23,6 +24,7 @@
     "react-dom": "19.3.1",
     "read-excel-file": "9.3.25",
     "server-only": "^0.0.1",
+    "write-excel-file": "4.1.17",
     "zod": "4.6.7"
   },
   "devDependencies": {

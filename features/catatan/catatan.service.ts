@@ -19,7 +19,12 @@ type Aksi =
   | "reset-kode"
   | "impor-siswa"
   | "hapus-ujian"
-  | "nilai-ulang";
+  | "nilai-ulang"
+  | "nilai-esai"
+  | "paksa-kumpul"
+  | "izinkan-pindah"
+  | "buka-lagi"
+  | "unduh-cadangan";
 
 /** Ditulis bersama perubahannya, jadi tidak ada perubahan tanpa catatan. */
 export function catat(

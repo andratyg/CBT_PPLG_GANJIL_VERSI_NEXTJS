@@ -14,14 +14,20 @@ const BAGIAN = [
   {
     ke: "/guru/ujian",
     nama: "Ujian",
-    isi: "Bikin soal, bagikan token, dan lihat nilainya.",
+    isi: "Bikin soal, bagikan token, pantau siswa, dan nilai jawabannya.",
   },
 ];
+const KHUSUS_ADMIN = {
+  ke: "/guru/cadangan",
+  nama: "Cadangan data",
+  isi: "Unduh semua data jadi satu berkas.",
+};
 
 export default async function BerandaGuru() {
   // Layout tidak selalu dijalankan ulang saat pindah halaman,
   // jadi setiap halaman tetap memeriksa sendiri.
   const pengguna = await wajibGuru();
+  const bagian = pengguna.peran === "admin" ? [...BAGIAN, KHUSUS_ADMIN] : BAGIAN;
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-12">
@@ -31,7 +37,7 @@ export default async function BerandaGuru() {
       <p className="mt-2">Kamu masuk sebagai {pengguna.peran}.</p>
 
       <div className="mt-8 grid gap-5 sm:grid-cols-2">
-        {BAGIAN.map(({ ke, nama, isi }) => (
+        {bagian.map(({ ke, nama, isi }) => (
           <Link
             key={ke}
             href={ke}

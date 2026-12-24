@@ -10,7 +10,10 @@ Yang sudah bisa dipakai:
 - **Siswa:** pertama masuk pakai NIS selama aktivasi kelasnya dibuka, lalu wajib bikin kode sendiri sebelum bisa membuka halaman lain.
 - **Ujian:** guru bikin ujian dan soalnya (diketik atau impor Excel), lalu membagikan token. Siswa mengerjakan dengan waktu yang dihitung server dan jawaban yang tersimpan otomatis. Pilihan ganda langsung dinilai.
 
-Berikutnya: pantau siswa selama ujian, catat pelanggaran, nilai esai, dan ekspor nilai ke Excel.
+- **Hari ujian:** guru memantau siswa secara langsung, dan pelanggaran tercatat sendiri. Guru bisa menghentikan ujian siswa, mengizinkan pindah perangkat, atau membuka lagi yang terhenti karena salah paham.
+- **Sesudahnya:** guru menilai esai dan mengunduh nilai jadi Excel. Admin bisa mengunduh cadangan semua data.
+
+Berikutnya: gladi bersih satu kelas dengan kuis yang tidak dinilai, lalu analisis butir soal.
 
 **Repo ini publik.** Data siswa, kunci Firebase, dan password jangan pernah masuk ke sini.
 
@@ -27,6 +30,8 @@ Buka http://localhost:3000.
 
 - **Siswa:** NIS `10000001`, kode `10000001`.
 - **Ujian:** token ujian contohnya muncul di terminal, dan juga ada di halaman gurunya.
+- **Nilai esai dan Excel:** buka ujian "UTS Contoh" sebagai guru. Di sana sudah ada satu siswa yang selesai.
+- **Pantau langsung:** buka halaman pantaunya sebagai guru, lalu masuk sebagai siswa di jendela penyamaran.
 - **Guru:** klik "Masuk sebagai guru", lalu `guru@contoh.test` dengan password `contoh-emulator`.
 
 Datanya palsu dan hilang begitu dimatikan.
@@ -71,9 +76,32 @@ Yang perlu diketahui:
 
 - **Sekali jalan:** jenis "Ujian" cuma bisa dikerjakan sekali. "Kuis latihan" boleh diulang sampai 10 kali.
 - **Internet putus:** jawaban tersimpan di browser siswa tiap diketik, dan ke server tiap menit. Kiriman terakhir masih diterima sampai semenit setelah waktunya habis.
-- **Satu perangkat:** perangkat lain ditolak selama yang pertama masih aktif. Kalau rusak, tunggu 3 menit lalu lanjutkan dari perangkat baru.
+- **Satu perangkat:** perangkat lain ditolak selama yang pertama masih aktif. Kalau rusak, tekan **Izinkan pindah perangkat** di halaman pantau.
 - **Kunci salah:** perbaiki soalnya lalu simpan. Yang sudah mengumpulkan dinilai ulang.
 - **Bobot:** dipakai kalau semua soal mengisinya. Selain itu nilainya dibagi rata.
+
+## Hari ujian
+
+1. Buka ujiannya, lalu **Pantau langsung**. Status siswa berubah sendiri, paling lama semenit sekali. Pelanggaran muncul saat itu juga.
+2. Siswa yang butuh bantuan ada di **Tindakan** di barisnya: izinkan pindah perangkat, kumpulkan sekarang, atau buka lagi.
+3. Setelah selesai, buka hasilnya, nilai esainya, lalu **Unduh Excel**.
+4. Admin mengunduh **Cadangan data** sekali setiap selesai hari ujian.
+
+Yang perlu diketahui:
+
+- **Anti-contek:** yang dicatat adalah pindah tab, keluar jendela, keluar layar penuh, salin tempel, mencetak, dan tombol tangkap layar. Browser biasa tidak bisa mengunci layar atau melihat HP kedua, jadi pengawas tetap perlu.
+- **Bukan bukti:** pemberitahuan yang muncul sendiri juga bisa tercatat. Tanya siswanya dulu, lalu tekan **Buka lagi** kalau memang salah paham.
+- **Jatah harian:** peringatan muncul di halaman ujian kalau semua ujian di hari itu diperkirakan melewati jatah gratis Firebase.
+
+## Memulihkan cadangan
+
+Cuma bisa ke proyek Firebase yang masih kosong. Isi `.env.local` dengan kunci proyek itu, lalu:
+
+```bash
+bun run pulihkan --berkas=cadangan-cbt-TANGGAL.json
+```
+
+Akun guru dan kode siswa tidak ikut, jadi buat lagi akunnya dan buka aktivasi kelasnya. Coba sekali ke proyek latihan sebelum ujian pertama.
 
 ## Pasang ke Vercel
 
@@ -90,4 +118,4 @@ Paket gratis Vercel cuma boleh buat pemakaian pribadi yang tidak menghasilkan ua
 | `bun run typecheck` | tipe TypeScript |
 | `bun run lint` | gaya kode |
 | `bun run test` | fungsi kecil, tanpa Firebase |
-| `bun run test:emulator` | aturan Firestore, login, kelas, impor, ujian, dan alur lengkap lewat hasil build, ke Firebase Emulator |
+| `bun run test:emulator` | aturan Firestore, login, kelas, impor, ujian, pengawasan, cadangan, dan alur lengkap lewat hasil build, ke Firebase Emulator |

@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 // `firebase emulators:exec` mengisi FIREBASE_AUTH_EMULATOR_HOST sendiri.
 const authEmulator = process.env.FIREBASE_AUTH_EMULATOR_HOST;
 const authEmulatorUrl = authEmulator ? `http://${authEmulator}` : "";
+const firestoreEmulator = process.env.FIRESTORE_EMULATOR_HOST ?? "";
 const isDev = process.env.NODE_ENV === "development";
 
 const csp = [
@@ -17,6 +18,7 @@ const csp = [
     "https://securetoken.googleapis.com",
     "https://firestore.googleapis.com",
     authEmulatorUrl,
+    firestoreEmulator && `http://${firestoreEmulator}`,
     isDev ? "ws:" : "",
   ]
     .filter(Boolean)
@@ -36,6 +38,7 @@ const nextConfig: NextConfig = {
   },
   env: {
     NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL: authEmulatorUrl,
+    NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST: firestoreEmulator,
   },
   async headers() {
     return [

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { catatPemakaian } from "@/features/pemakaian/pemakaian.service";
 import { jawab, type HasilAksi } from "@/lib/aksi";
 import { wajibGuru } from "@/lib/sesi";
 
@@ -47,8 +48,9 @@ export async function ubahUjian(
 export async function bukaTutupUjian(id: string, dibuka: boolean): Promise<HasilAksi> {
   const guru = await wajibGuru();
   return jawab(async () => {
-    await wajibKuis(id, guru);
+    const kuis = await wajibKuis(id, guru);
     await aturBuka(id, dibuka);
+    if (dibuka) await catatPemakaian(kuis);
     segarkan();
     return dibuka
       ? "Ujian dibuka. Bagikan tokennya ke siswa."

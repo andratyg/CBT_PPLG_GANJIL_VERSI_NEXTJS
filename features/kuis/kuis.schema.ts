@@ -30,6 +30,10 @@ export const pengaturanKuisSchema = z
     selesaiPada: waktuWibSchema,
     acakSoal: z.boolean(),
     tampilkanNilai: z.boolean(),
+    /** Wajib layar penuh, dan pelanggarannya dicatat. */
+    antiContek: z.boolean(),
+    /** Terkumpul otomatis setelah sekian pelanggaran. 0 berarti cuma dicatat. */
+    maksPelanggaran: angka("Batas pelanggaran harus 0 sampai 20.", 0, 20),
   })
   .refine(
     ({ mulaiPada, selesaiPada }) =>
@@ -45,6 +49,7 @@ export const bacaFormKuis = (form: FormData) =>
     rombelIds: form.getAll("rombelIds"),
     acakSoal: form.has("acakSoal"),
     tampilkanNilai: form.has("tampilkanNilai"),
+    antiContek: form.has("antiContek"),
   });
 
 export type Kuis = PengaturanKuis & {

@@ -1,6 +1,12 @@
 /** Mengisi Firebase Emulator dengan data contoh. Tidak bisa ke proyek asli. */
 import { simpanPengguna } from "@/features/auth/auth.service";
-import { aturBuka, buatKuis, koleksiKuis } from "@/features/kuis/kuis.service";
+import type { PengaturanKuis } from "@/features/kuis/kuis.schema";
+import { aturBuka, buatKuis, kuisUntukSiswa } from "@/features/kuis/kuis.service";
+import {
+  kumpulkan,
+  mulaiSesi,
+  simpanJawaban,
+} from "@/features/pengerjaan/sesi.service";
 import { LAMA_AKTIVASI } from "@/features/rombel/rombel.schema";
 import { aturAktivasi, daftarRombel } from "@/features/rombel/rombel.service";
 import { imporSiswa } from "@/features/siswa/impor.service";
@@ -39,24 +45,49 @@ await imporSiswa(SISWA_CONTOH, pelaku);
 const [kelas] = await daftarRombel();
 await aturAktivasi(kelas.id, LAMA_AKTIVASI["1-jam"].ms, pelaku);
 
-const ujian = await buatKuis(
-  {
-    judul: "Latihan Pengetahuan Umum",
-    tipe: "kuis",
-    rombelIds: [kelas.id],
-    durasiMenit: 30,
-    kkm: 75,
-    mulaiPada: null,
-    selesaiPada: null,
-    acakSoal: true,
-    tampilkanNilai: true,
-  },
-  { ...pelaku, email: guru.email, peran: "guru" },
-  SOAL_CONTOH,
-);
-await aturBuka(ujian, true);
-const token = (await koleksiKuis().doc(ujian).get()).get("token");
+const pengaturan: PengaturanKuis = {
+  judul: "Latihan Pengetahuan Umum",
+  tipe: "kuis",
+  rombelIds: [kelas.id],
+  durasiMenit: 30,
+  kkm: 75,
+  mulaiPada: null,
+  selesaiPada: null,
+  acakSoal: true,
+  tampilkanNilai: true,
+  antiContek: true,
+  maksPelanggaran: 3,
+};
 
+async function bukaUjian(ubahan: Partial<PengaturanKuis> = {}) {
+  const id = await buatKuis(
+    { ...pengaturan, ...ubahan },
+    { ...pelaku, email: guru.email, peran: "guru" },
+    SOAL_CONTOH,
+  );
+  await aturBuka(id, true);
+  return (await kuisUntukSiswa(id))!;
+}
+
+// Ujian yang sudah ada isinya, buat mencoba menilai esai dan mengunduh Excel.
+const uts = await bukaUjian({ judul: "UTS Contoh", tipe: "ujian" });
+const { nis, nama } = SISWA_CONTOH[1];
+const sesi = await mulaiSesi(
+  uts,
+  { nis, nama, rombelId: kelas.id, versiKode: 0, wajibGanti: false },
+  null,
+);
+if (!sesi.selesai) {
+  const kiriman = {
+    urut: 1,
+    jawaban: { contoh01: "B", contoh02: "A", contoh03: "Mencatat ulang dengan kata sendiri." },
+  };
+  const laporan = { jenis: ["pindah-tab" as const], dasar: 0 };
+  await simpanJawaban(uts.id, sesi.sesiId, sesi.kunci, kiriman, laporan);
+  await kumpulkan(uts.id, sesi.sesiId, sesi.kunci, kiriman);
+}
+
+const { token } = await bukaUjian();
 console.log(`Token ujian contoh: ${token}`);
 console.log(`Siswa contoh: NIS ${SISWA_CONTOH[0].nis}, kodenya sama dengan NIS`);
 console.log(`Akun contoh: ${guru.email}, password: ${PASSWORD_CONTOH}`);

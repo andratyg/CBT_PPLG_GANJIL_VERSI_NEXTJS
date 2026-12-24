@@ -40,6 +40,8 @@ export function jadiKuis(dokumen: DocumentSnapshot): Kuis {
     selesaiPada: tanggal(isi.selesaiPada),
     acakSoal: isi.acakSoal,
     tampilkanNilai: isi.tampilkanNilai,
+    antiContek: isi.antiContek ?? false,
+    maksPelanggaran: isi.maksPelanggaran ?? 3,
     dibuka: isi.dibuka,
     jumlahSoal: isi.jumlahSoal,
   };
@@ -138,16 +140,17 @@ export async function ambilSoal(kuisId: string): Promise<Soal[]> {
 }
 
 export async function duplikatKuis(kuis: Kuis, guru: Pengguna): Promise<string> {
-  const { judul, tipe, rombelIds, durasiMenit, kkm, acakSoal, tampilkanNilai } = kuis;
   return buatKuis(
     {
-      judul: `${judul} (salinan)`.slice(0, 200),
-      tipe,
-      rombelIds,
-      durasiMenit,
-      kkm,
-      acakSoal,
-      tampilkanNilai,
+      judul: `${kuis.judul} (salinan)`.slice(0, 200),
+      tipe: kuis.tipe,
+      rombelIds: kuis.rombelIds,
+      durasiMenit: kuis.durasiMenit,
+      kkm: kuis.kkm,
+      acakSoal: kuis.acakSoal,
+      tampilkanNilai: kuis.tampilkanNilai,
+      antiContek: kuis.antiContek,
+      maksPelanggaran: kuis.maksPelanggaran,
       // Jadwal lama hampir pasti sudah lewat.
       mulaiPada: null,
       selesaiPada: null,

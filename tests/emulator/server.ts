@@ -73,7 +73,7 @@ export class Pengunjung {
   }
 
   /** Meniru fetch dari komponen browser. */
-  api(alamat: string, method: string, isi: unknown) {
+  api(alamat: string, method: string, isi?: unknown) {
     return fetch(SITUS + alamat, {
       method,
       headers: { ...this.kepala, "Content-Type": "application/json" },

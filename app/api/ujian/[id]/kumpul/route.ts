@@ -1,4 +1,5 @@
 import { bacaKiriman, sesiHilang } from "@/features/pengerjaan/kiriman";
+import { kirimanSchema } from "@/features/pengerjaan/pengerjaan.schema";
 import { kumpulkan } from "@/features/pengerjaan/sesi.service";
 
 export async function POST(
@@ -6,7 +7,7 @@ export async function POST(
   { params }: RouteContext<"/api/ujian/[id]/kumpul">,
 ) {
   const { id } = await params;
-  const isi = await bacaKiriman(request, id, { rem: false });
+  const isi = await bacaKiriman(request, id, { skema: kirimanSchema });
   if (isi instanceof Response) return isi;
   const { sesiId, kunci } = isi.sesi;
   const terkumpul = await kumpulkan(id, sesiId, kunci, isi.kiriman);

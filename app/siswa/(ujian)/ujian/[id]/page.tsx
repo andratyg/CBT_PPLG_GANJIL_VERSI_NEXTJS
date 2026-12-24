@@ -20,9 +20,8 @@ export default async function HalamanUjian({
   if (!sesi || sesi.nis !== siswa.nis) redirect("/siswa");
 
   const sisaDetik = Math.ceil((sesi.batasPada.getTime() - new Date().getTime()) / 1000);
-  if (sesi.status === "selesai" || sisaDetik <= -60) {
-    redirect(`/siswa/ujian/${id}/hasil`);
-  }
+  // Yang waktunya habis tetap dibuka, karena halamannya langsung mengumpulkan.
+  if (sesi.status === "selesai") redirect(`/siswa/ujian/${id}/hasil`);
 
   const [kuis, soal] = await Promise.all([kuisUntukSiswa(id), ambilSoal(id)]);
   if (!kuis || soal.length === 0) redirect("/siswa");
@@ -35,6 +34,9 @@ export default async function HalamanUjian({
       soal={soalUntukSiswa(soal, sesi.id, kuis.acakSoal)}
       server={{ jawaban: sesi.jawaban, urut: sesi.urut }}
       sisaDetik={Math.max(0, sisaDetik)}
+      pelanggaran={sesi.pelanggaran.length}
+      antiContek={kuis.antiContek}
+      maksPelanggaran={kuis.maksPelanggaran}
     />
   );
 }

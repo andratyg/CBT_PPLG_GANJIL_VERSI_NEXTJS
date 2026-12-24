@@ -15,6 +15,8 @@ import {
 import { statusAkses, TIPE } from "@/features/kuis/kuis.schema";
 import { ambilKuis } from "@/features/kuis/kuis.service";
 import { STATUS_UJIAN } from "@/features/kuis/status";
+import { JATAH_TULIS } from "@/features/pemakaian/jatah";
+import { perkiraanHariItu } from "@/features/pemakaian/pemakaian.service";
 import { daftarRombel } from "@/features/rombel/rombel.service";
 import { wajibGuru } from "@/lib/sesi";
 import { waktuWib } from "@/lib/waktu";
@@ -28,6 +30,7 @@ export default async function HalamanSatuUjian({
   const { id } = await params;
   const [kuis, kelas] = await Promise.all([ambilKuis(id, guru), daftarRombel()]);
   if (!kuis) notFound();
+  const perkiraan = await perkiraanHariItu(kuis);
 
   const namaKelas = kelas
     .filter((k) => kuis.rombelIds.includes(k.id))
@@ -42,6 +45,14 @@ export default async function HalamanSatuUjian({
     ["Selesai", kuis.selesaiPada ? waktuWib(kuis.selesaiPada) : "Sampai ditutup"],
     ["Urutan soal dan pilihan", kuis.acakSoal ? "Diacak tiap siswa" : "Sama semua"],
     ["Nilai", kuis.tampilkanNilai ? "Langsung terlihat siswa" : "Disembunyikan"],
+    [
+      "Anti-contek",
+      !kuis.antiContek
+        ? "Mati"
+        : kuis.maksPelanggaran > 0
+          ? `Nyala, dikumpulkan setelah ${kuis.maksPelanggaran} pelanggaran`
+          : "Nyala, cuma dicatat",
+    ],
   ];
 
   return (
@@ -59,6 +70,15 @@ export default async function HalamanSatuUjian({
               {kuis.token}
             </p>
             <p className="my-4">Siswa mengetik ini di berandanya buat mulai.</p>
+            {perkiraan > JATAH_TULIS && (
+              <p role="alert" className="mb-4 rounded-lg border border-bata-tua p-3">
+                Ujian di hari yang sama diperkirakan butuh{" "}
+                {perkiraan.toLocaleString("id-ID")} tulisan, padahal jatah gratis Firebase{" "}
+                {JATAH_TULIS.toLocaleString("id-ID")} per hari. Kalau habis, jawaban siswa
+                tidak bisa tersimpan sampai sekitar jam 3 sore. Pindahkan sebagian ke hari
+                lain.
+              </p>
+            )}
             <FormAksi
               aksi={bukaTutupUjian.bind(null, id, !kuis.dibuka)}
               tombol={kuis.dibuka ? "Tutup ujian" : "Buka ujian"}
@@ -73,13 +93,25 @@ export default async function HalamanSatuUjian({
             </div>
           </Kartu>
 
-          <Kartu judul="Hasil">
-            <Link
-              href={`/guru/ujian/${id}/hasil`}
-              className="font-semibold text-teal-tua underline"
-            >
-              Lihat siapa yang sudah mengerjakan
-            </Link>
+          <Kartu judul="Selama dan sesudah ujian">
+            <ul className="grid gap-2">
+              <li>
+                <Link
+                  href={`/guru/ujian/${id}/pantau`}
+                  className="font-semibold text-teal-tua underline"
+                >
+                  Pantau langsung
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href={`/guru/ujian/${id}/hasil`}
+                  className="font-semibold text-teal-tua underline"
+                >
+                  Lihat hasil dan nilai esai
+                </Link>
+              </li>
+            </ul>
           </Kartu>
         </div>
 

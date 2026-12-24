@@ -16,6 +16,8 @@ const BAWAAN: PengaturanKuis = {
   selesaiPada: null,
   acakSoal: true,
   tampilkanNilai: true,
+  antiContek: true,
+  maksPelanggaran: 3,
 };
 
 function Centang({
@@ -106,6 +108,24 @@ export function FormKuis({
         name="tampilkanNilai"
         defaultChecked={isi.tampilkanNilai}
       />
+      <fieldset className="grid gap-4 border-t border-garis pt-5">
+        <legend className="sr-only">Anti-contek</legend>
+        <Centang
+          label="Wajib layar penuh dan catat pelanggaran"
+          name="antiContek"
+          defaultChecked={isi.antiContek}
+        />
+        <Isian
+          label="Kumpulkan otomatis setelah berapa pelanggaran"
+          name="maksPelanggaran"
+          type="number"
+          required
+          min={0}
+          max={20}
+          defaultValue={isi.maksPelanggaran}
+          bantuan="Isi 0 kalau cuma mau dicatat."
+        />
+      </fieldset>
     </FormAksi>
   );
 }

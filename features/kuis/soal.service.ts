@@ -51,7 +51,7 @@ export async function simpanSoal(
 
     const selesai = sesi.docs.filter((s) => s.get("status") === "selesai");
     for (const s of selesai) {
-      tx.update(s.ref, { hasil: hitungNilai(daftar, s.get("jawaban")) });
+      tx.update(s.ref, { hasil: hitungNilai(daftar, s.get("jawaban"), s.get("nilaiEsai")) });
     }
     if (selesai.length > 0) catat(tx, guru, "nilai-ulang", kuis.get("judul"));
     return selesai.length;

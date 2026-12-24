@@ -1,25 +1,30 @@
-import type { Hasil } from "@/features/kuis/nilai";
-
 import type { Sesi } from "./pengerjaan.schema";
 
-export type RingkasanSiswa = Pick<Sesi, "nis" | "nama" | "rombelId"> & {
-  percobaan: number;
-  /** null kalau belum pernah mengumpulkan. */
-  terbaik: Hasil | null;
+type Ringkas = Pick<Sesi, "nis" | "nama" | "percobaan" | "hasil">;
+
+export type RingkasanSiswa<T extends Ringkas = Sesi> = {
+  jumlahPercobaan: number;
+  /** Yang nilainya terbaik, atau yang terakhir kalau belum ada nilainya. */
+  sesi: T;
 };
 
 const urutkan = new Intl.Collator("id").compare;
 
-/** Satu baris per siswa. Kuis latihan memakai nilai terbaiknya. */
-export function ringkasPerSiswa(
-  sesi: Pick<Sesi, "nis" | "nama" | "rombelId" | "hasil">[],
-): RingkasanSiswa[] {
-  const perNis = new Map<string, RingkasanSiswa>();
-  for (const { nis, nama, rombelId, hasil } of sesi) {
-    const ada = perNis.get(nis) ?? { nis, nama, rombelId, percobaan: 0, terbaik: null };
-    ada.percobaan += 1;
-    if (hasil && (!ada.terbaik || hasil.nilai > ada.terbaik.nilai)) ada.terbaik = hasil;
-    perNis.set(nis, ada);
+function lebihBaik(baru: Ringkas, lama: Ringkas): boolean {
+  if (baru.hasil && lama.hasil) return baru.hasil.nilai > lama.hasil.nilai;
+  if (baru.hasil || lama.hasil) return baru.hasil !== null;
+  return baru.percobaan > lama.percobaan;
+}
+
+/** Satu baris per siswa, urut nama. Kuis latihan memakai nilai terbaiknya. */
+export function ringkasPerSiswa<T extends Ringkas>(semua: T[]): RingkasanSiswa<T>[] {
+  const perNis = new Map<string, RingkasanSiswa<T>>();
+  for (const sesi of semua) {
+    const ada = perNis.get(sesi.nis);
+    perNis.set(sesi.nis, {
+      jumlahPercobaan: (ada?.jumlahPercobaan ?? 0) + 1,
+      sesi: ada && !lebihBaik(sesi, ada.sesi) ? ada.sesi : sesi,
+    });
   }
-  return [...perNis.values()].sort((a, b) => urutkan(a.nama, b.nama));
+  return [...perNis.values()].sort((a, b) => urutkan(a.sesi.nama, b.sesi.nama));
 }

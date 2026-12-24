@@ -50,6 +50,8 @@ const pengaturan: PengaturanKuis = {
   selesaiPada: null,
   acakSoal: true,
   tampilkanNilai: true,
+  antiContek: false,
+  maksPelanggaran: 3,
 };
 const SOAL: Soal[] = (["A", "B"] as const).map((kunci, i) => ({
   id: `soal000${i}`,

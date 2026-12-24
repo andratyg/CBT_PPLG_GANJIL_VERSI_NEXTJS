@@ -1,6 +1,6 @@
 "use client";
 
-import { getApps, initializeApp } from "firebase/app";
+import { getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import {
   connectAuthEmulator,
   inMemoryPersistence,
@@ -12,9 +12,9 @@ import { bacaKonfigPublik } from "./firebase-config";
 
 let auth: Auth | undefined;
 
-export function clientAuth(): Auth {
-  if (auth) return auth;
-
+export function clientApp(): FirebaseApp {
+  const [ada] = getApps();
+  if (ada) return ada;
   // Next.js hanya mengganti process.env.NAMA yang ditulis lengkap.
   const konfig = bacaKonfigPublik({
     NEXT_PUBLIC_FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -26,11 +26,14 @@ export function clientAuth(): Auth {
     NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL:
       process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL,
   });
-  const app = getApps()[0] ?? initializeApp(konfig);
+  return initializeApp(konfig);
+}
 
+export function clientAuth(): Auth {
+  if (auth) return auth;
   // Token Firebase cukup di memori. Yang bertahan cuma cookie sesi httpOnly,
   // jadi komputer lab tidak menyimpan login guru di localStorage.
-  auth = initializeAuth(app, { persistence: inMemoryPersistence });
+  auth = initializeAuth(clientApp(), { persistence: inMemoryPersistence });
 
   const emulator = process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL;
   if (emulator) connectAuthEmulator(auth, emulator, { disableWarnings: true });

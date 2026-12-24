@@ -17,11 +17,15 @@ export async function kosongkanFirestore() {
 }
 
 /** Membuat akun guru dan memasang cookie sesinya, tanpa lewat formulir. */
-export async function masukkanGuru(pengunjung: Pengunjung, email: string) {
+export async function masukkanGuru(
+  pengunjung: Pengunjung,
+  email: string,
+  peran: "guru" | "admin" = "guru",
+) {
   const { uid } = await simpanPengguna({
     nama: "Bu Alur",
     email,
-    peran: "guru",
+    peran,
     password: "password-tes",
   });
   const jawaban = await fetch(

@@ -3,26 +3,43 @@ import { createHash } from "node:crypto";
 import { bobotSoal, HURUF, type Huruf, type Soal } from "./soal.schema";
 
 export type Jawaban = Record<string, string>;
+/** Nilai 0 sampai 100 dari guru, per soal esai. */
+export type NilaiEsai = Record<string, number>;
 
 export type Hasil = {
   benar: number;
   jumlahPg: number;
   poin: number;
   poinMaks: number;
-  /** 0 sampai 100. Kalau ada esai, ini baru nilai sementara. */
+  /** 0 sampai 100. Masih sementara selama menungguEsai. */
   nilai: number;
+  /** Ada esai yang dijawab siswa tapi belum dinilai. */
   menungguEsai: boolean;
 };
 
-export function hitungNilai(daftar: Soal[], jawaban: Jawaban): Hasil {
+/** Esai yang tidak dijawab dihitung 0, jadi tidak perlu dinilai guru. */
+export const esaiTerisi = (soal: Soal, jawaban: Jawaban) =>
+  soal.jenis === "esai" && Boolean(jawaban[soal.id]?.trim());
+
+export function hitungNilai(
+  daftar: Soal[],
+  jawaban: Jawaban,
+  nilaiEsai: NilaiEsai = {},
+): Hasil {
   const bobot = bobotSoal(daftar);
   let benar = 0;
   let jumlahPg = 0;
   let poin = 0;
   let poinMaks = 0;
+  let menungguEsai = false;
 
   daftar.forEach((soal, i) => {
     poinMaks += bobot[i];
+    if (esaiTerisi(soal, jawaban)) {
+      const nilai = nilaiEsai[soal.id];
+      if (nilai === undefined) menungguEsai = true;
+      else poin += (bobot[i] * nilai) / 100;
+    }
     if (soal.jenis !== "pg") return;
     jumlahPg += 1;
     if (jawaban[soal.id] === soal.kunci) {
@@ -37,7 +54,7 @@ export function hitungNilai(daftar: Soal[], jawaban: Jawaban): Hasil {
     poin,
     poinMaks,
     nilai: poinMaks > 0 ? Math.round((100 * poin) / poinMaks) : 0,
-    menungguEsai: jumlahPg < daftar.length,
+    menungguEsai,
   };
 }
 

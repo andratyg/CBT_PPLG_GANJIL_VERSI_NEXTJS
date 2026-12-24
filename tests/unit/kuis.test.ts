@@ -50,6 +50,25 @@ describe("hitungNilai", () => {
     expect(hitungNilai([pg("s1", "A", 90), pg("s2", "B")], { s1: "A" }).nilai).toBe(50);
   });
 
+  it("esai dinilai 0 sampai 100, lalu dikali bobotnya", () => {
+    const soal = [pg("s1", "A", 40), esai("s2", 40), esai("s3", 20)];
+    const jawaban = { s1: "A", s2: "isi", s3: "isi" };
+    expect(hitungNilai(soal, jawaban, { s2: 50 })).toMatchObject({
+      nilai: 60,
+      menungguEsai: true,
+    });
+    expect(hitungNilai(soal, jawaban, { s2: 50, s3: 0 })).toMatchObject({
+      nilai: 60,
+      menungguEsai: false,
+    });
+  });
+  it("esai yang tidak dijawab bernilai 0 dan tidak menunggu guru", () => {
+    const soal = [pg("s1", "A"), esai("s2")];
+    expect(hitungNilai(soal, { s1: "A", s2: "  " }, { s2: 100 })).toMatchObject({
+      nilai: 50,
+      menungguEsai: false,
+    });
+  });
   it("esai belum dihitung, tapi bobotnya ikut jadi pembagi", () => {
     expect(hitungNilai([pg("s1", "A"), esai("s2")], { s1: "A", s2: "isi" })).toMatchObject({
       nilai: 50,
@@ -121,6 +140,7 @@ describe("pengaturan ujian", () => {
       kkm: "75",
       mulaiPada: "",
       selesaiPada: "",
+      maksPelanggaran: "3",
       ...isi,
     };
     for (const [nama, nilai] of Object.entries(semua)) {
@@ -180,18 +200,19 @@ describe("token", () => {
 describe("ringkasPerSiswa", () => {
   it("mengambil nilai terbaik dan mengurutkan nama", () => {
     const hasil = (nilai: number) => ({ ...hitungNilai([], {}), nilai });
-    const budi = { nis: "2", nama: "Budi", rombelId: "k" };
-    const ani = { nis: "1", nama: "Ani", rombelId: "k" };
+    const budi = { nis: "2", nama: "Budi" };
+    const ani = { nis: "1", nama: "Ani" };
     expect(
       ringkasPerSiswa([
-        { ...budi, hasil: hasil(80) },
-        { ...budi, hasil: hasil(60) },
-        { ...budi, hasil: null },
-        { ...ani, hasil: null },
+        { ...budi, percobaan: 1, hasil: hasil(80) },
+        { ...budi, percobaan: 2, hasil: hasil(60) },
+        { ...budi, percobaan: 3, hasil: null },
+        { ...ani, percobaan: 1, hasil: null },
+        { ...ani, percobaan: 2, hasil: null },
       ]),
     ).toMatchObject([
-      { nama: "Ani", percobaan: 1, terbaik: null },
-      { nama: "Budi", percobaan: 3, terbaik: { nilai: 80 } },
+      { jumlahPercobaan: 2, sesi: { nama: "Ani", percobaan: 2, hasil: null } },
+      { jumlahPercobaan: 3, sesi: { nama: "Budi", percobaan: 1, hasil: { nilai: 80 } } },
     ]);
   });
 });
