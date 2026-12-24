@@ -9,7 +9,12 @@ import { tulisSisa } from "@/lib/waktu";
 
 import { usePengawasan } from "./pakai-pengawasan";
 import { usePengerjaan, type StatusKirim } from "./pakai-ujian";
-import { MAKS_ESAI, PELANGGARAN, type Kiriman } from "./pengerjaan.schema";
+import {
+  MAKS_ESAI,
+  PELANGGARAN,
+  type JenisPelanggaran,
+  type Kiriman,
+} from "./pengerjaan.schema";
 
 const LABEL = ["A", "B", "C", "D"];
 
@@ -35,12 +40,16 @@ export function IsiLembarUjian({
   sisaDetik: number;
   /** Jumlah yang sudah tercatat sebelum halaman ini dibuka. */
   pelanggaran: number;
+  /** Pelanggaran terakhir yang sudah tercatat, buat ditunjukkan ke siswa. */
+  terakhir: JenisPelanggaran | null;
+  /** Bertambah tiap guru menekan Buka lagi. */
+  babak: number;
   antiContek: boolean;
   maksPelanggaran: number;
 }) {
-  const { jawaban, sisa, status, jawab, kumpulkan, pelanggaran, lapor } =
+  const { jawaban, sisa, status, jawab, kumpulkan, pelanggaran, terakhir, lapor } =
     usePengerjaan(sesi);
-  const pengawasan = usePengawasan(antiContek, sesi, lapor);
+  const pengawasan = usePengawasan(antiContek, { ...sesi, terakhir }, lapor);
   const [nomor, setNomor] = useState(0);
   const [yakin, setYakin] = useState(false);
 
@@ -179,7 +188,10 @@ export function IsiLembarUjian({
       )}
       <ul className="my-6 grid list-disc gap-1 pl-5">
         <li>Ujian ini memakai layar penuh. Waktunya tetap jalan.</li>
-        <li>Pindah tab, keluar dari layar penuh, dan salin tempel dicatat.</li>
+        <li>
+          Pindah tab, keluar dari layar penuh, salin tempel, dan menutup atau memuat
+          ulang halaman ini langsung dihitung pelanggaran.
+        </li>
         {maksPelanggaran > 0 && (
           <li>Setelah {maksPelanggaran} pelanggaran, jawabanmu otomatis dikumpulkan.</li>
         )}

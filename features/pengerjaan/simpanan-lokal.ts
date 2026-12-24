@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import {
   kirimanSchema,
   laporanSchema,
@@ -31,26 +33,33 @@ export function tulisLokal(kuisId: string, sesiId: string, isi: Kiriman) {
 const kunciLapor = (kuisId: string, sesiId: string) => `${kunci(kuisId, sesiId)}:lapor`;
 const kunciDibuka = (kuisId: string, sesiId: string) => `${kunci(kuisId, sesiId)}:dibuka`;
 
+const antreanSchema = laporanSchema
+  .pick({ dasar: true, jenis: true })
+  .extend({ babak: z.number() });
+
 /** Pelanggaran yang belum sampai ke server waktu halaman dimuat ulang. */
 export function bacaAntrean(
   kuisId: string,
   sesiId: string,
-  tercatat: number,
+  server: { babak: number; tercatat: number },
 ): JenisPelanggaran[] {
   try {
     const teks = localStorage.getItem(kunciLapor(kuisId, sesiId));
-    const { dasar, jenis } = laporanSchema
-      .pick({ dasar: true, jenis: true })
-      .parse(JSON.parse(teks ?? "null"));
-    // Sebagian bisa sudah sampai lewat titipan. Kalau hitungan server malah
-    // mundur, gurunya sudah membuka lagi dari nol.
-    return tercatat < dasar ? [] : jenis.slice(tercatat - dasar);
+    const { babak, dasar, jenis } = antreanSchema.parse(JSON.parse(teks ?? "null"));
+    // Babaknya beda berarti guru sudah membuka lagi, jadi yang lama dimaafkan.
+    if (babak !== server.babak) return [];
+    // Sebagian bisa sudah sampai lewat titipan.
+    return jenis.slice(Math.max(0, server.tercatat - dasar));
   } catch {
     return [];
   }
 }
 
-export function tulisAntrean(kuisId: string, sesiId: string, isi: Laporan) {
+export function tulisAntrean(
+  kuisId: string,
+  sesiId: string,
+  isi: Laporan & { babak: number },
+) {
   try {
     if (isi.jenis.length === 0) localStorage.removeItem(kunciLapor(kuisId, sesiId));
     else localStorage.setItem(kunciLapor(kuisId, sesiId), JSON.stringify(isi));

@@ -24,7 +24,8 @@ export default async function HalamanAturUjian({
       <Kembali ke={`/guru/ujian/${id}`}>ujian ini</Kembali>
       <h1 className="font-judul text-4xl font-semibold text-papan">Pengaturan</h1>
       <p className="mt-2 mb-8">
-        Durasi dan jadwal baru berlaku buat siswa yang belum mulai.
+        Durasi dan jadwal baru berlaku buat siswa yang belum mulai. Batas pelanggaran
+        berlaku saat itu juga, jadi siswa yang sudah mencapainya langsung dihentikan.
       </p>
       <Kartu>
         <FormKuis

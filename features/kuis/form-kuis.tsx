@@ -123,7 +123,7 @@ export function FormKuis({
           min={0}
           max={20}
           defaultValue={isi.maksPelanggaran}
-          bantuan="Isi 0 kalau cuma mau dicatat."
+          bantuan="Isi 1 kalau sekali keluar langsung dikumpulkan, atau 0 kalau cuma mau dicatat."
         />
       </fieldset>
     </FormAksi>

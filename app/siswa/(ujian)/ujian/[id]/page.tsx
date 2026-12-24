@@ -35,6 +35,8 @@ export default async function HalamanUjian({
       server={{ jawaban: sesi.jawaban, urut: sesi.urut }}
       sisaDetik={Math.max(0, sisaDetik)}
       pelanggaran={sesi.pelanggaran.length}
+      terakhir={sesi.pelanggaran.at(-1)?.jenis ?? null}
+      babak={sesi.babak}
       antiContek={kuis.antiContek}
       maksPelanggaran={kuis.maksPelanggaran}
     />

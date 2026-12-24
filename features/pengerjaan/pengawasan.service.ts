@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  FieldValue,
   Timestamp,
   type DocumentSnapshot,
   type Transaction,
@@ -62,6 +63,32 @@ export const paksaKumpul = (kuis: Kuis, sesiId: string, guru: Pelaku) =>
     catat(tx, guru, "paksa-kumpul", sebutan(dokumen, kuis));
   });
 
+/**
+ * Dipanggil setelah pengaturan disimpan. Batas cuma dicek waktu ada laporan
+ * pelanggaran, jadi tanpa ini siswa yang sudah mencapai batas baru tetap jalan
+ * sampai melanggar lagi. Mengembalikan jumlah siswa yang dihentikan.
+ */
+export async function hentikanYangMencapaiBatas(kuis: Kuis): Promise<number> {
+  const batas = kuis.antiContek ? kuis.maksPelanggaran : 0;
+  if (batas === 0) return 0;
+  const { docs } = await koleksiSesi(kuis.id).where("status", "==", "mengerjakan").get();
+  const hentikan = ({ ref }: DocumentSnapshot) =>
+    db().runTransaction(async (tx) => {
+      const dokumen = await tx.get(ref);
+      const pada = Timestamp.now();
+      const sisaMs = dokumen.get("batasPada").toMillis() - pada.toMillis();
+      const tercapai = dokumen.get("pelanggaran").length >= batas;
+      if (dokumen.get("status") !== "mengerjakan" || !tercapai || sisaMs <= 0) return false;
+      tx.update(ref, {
+        batasPada: pada,
+        dihentikan: { oleh: "pelanggaran", pada, sisaMs },
+      });
+      return true;
+    });
+  const calon = docs.filter((d) => d.get("pelanggaran").length >= batas);
+  return (await Promise.all(calon.map(hentikan))).filter(Boolean).length;
+}
+
 /** Perangkat lama langsung kehilangan sesinya. */
 export const izinkanPindah = (kuis: Kuis, sesiId: string, guru: Pelaku) =>
   ubahSesi(kuis, sesiId, (tx, dokumen) => {
@@ -99,6 +126,7 @@ export const bukaLagi = (kuis: Kuis, sesiId: string, guru: Pelaku) =>
       hasil: null,
       nilaiEsai: {},
       pelanggaran: [],
+      babak: FieldValue.increment(1),
       dihentikan: null,
     });
     catat(

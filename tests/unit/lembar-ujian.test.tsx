@@ -8,7 +8,13 @@ const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
 const router = { replace };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
-type Panggilan = { alamat: string; metode: string; isi: { urut: number; jawaban: object } };
+type Panggilan = {
+  alamat: string;
+  metode: string;
+  isi: { urut: number; jawaban: object };
+  /** Dikirim dengan keepalive, jadi tetap sampai walau halamannya ditutup. */
+  titip?: true;
+};
 let panggilan: Panggilan[];
 let server: (p: Panggilan) => Response | Promise<Response>;
 
@@ -24,7 +30,12 @@ beforeEach(() => {
   panggilan = [];
   server = () => ok();
   vi.stubGlobal("fetch", async (alamat: string, opsi: RequestInit) => {
-    const p = { alamat, metode: opsi.method!, isi: JSON.parse(String(opsi.body)) };
+    const p: Panggilan = {
+      alamat,
+      metode: opsi.method!,
+      isi: JSON.parse(String(opsi.body)),
+      ...(opsi.keepalive && { titip: true }),
+    };
     panggilan.push(p);
     return server(p);
   });
@@ -43,6 +54,8 @@ const pasang = (ubahan = {}) =>
       judul="UTS"
       sisaDetik={600}
       pelanggaran={0}
+      terakhir={null}
+      babak={0}
       antiContek={false}
       maksPelanggaran={3}
       server={{ urut: 0, jawaban: {} }}
@@ -179,6 +192,7 @@ describe("lembar ujian", () => {
 
 describe("anti-contek", () => {
   let penuh: boolean;
+  let batas: number;
   const laporan = () => panggilan.filter((p) => p.alamat.endsWith("/pelanggaran"));
   const tekan = async (nama: string) => {
     fireEvent.click(screen.getByRole("button", { name: nama }));
@@ -195,6 +209,7 @@ describe("anti-contek", () => {
 
   beforeEach(() => {
     penuh = false;
+    batas = 3;
     for (const [nama, get] of [
       ["fullscreenEnabled", () => true],
       ["fullscreenElement", () => (penuh ? document.documentElement : null)],
@@ -211,7 +226,7 @@ describe("anti-contek", () => {
     server = (p) => {
       const { jenis } = p.isi as { jenis?: string[] };
       tercatat += jenis?.length ?? 0;
-      return ok(600, tercatat >= 3, tercatat);
+      return ok(600, tercatat >= batas, tercatat);
     };
   });
 
@@ -314,39 +329,139 @@ describe("anti-contek", () => {
     expect(terbanyak).toBe(1);
   });
 
-  it("memuat ulang halaman bukan pelanggaran", async () => {
-    await pasangTerawasi();
-    fireEvent(window, new Event("pagehide"));
-    keluarLayarPenuh();
-    await maju(3);
-    expect(laporan()).toHaveLength(0);
-  });
-
-  const sembunyikan = async () => {
+  const sembunyikan = async (detik = 3) => {
     Object.defineProperty(document, "hidden", { configurable: true, value: true });
     fireEvent(document, new Event("visibilitychange"));
+    await maju(detik);
     Object.defineProperty(document, "hidden", { configurable: true, value: false });
+    fireEvent(document, new Event("visibilitychange"));
     await maju(3);
   };
-
-  it("pindah tab setelah memuat ulang tetap tercatat, sekali", async () => {
-    pasang({ antiContek: true });
-    await sembunyikan();
-    expect(laporan()).toHaveLength(0);
-
-    await tekan("Masuk layar penuh");
-    cleanup();
-    pasang({ antiContek: true });
+  /** Urutan kejadian di browser waktu halaman ditutup atau dimuat ulang. */
+  const tutupHalaman = () => {
     fireEvent(window, new Event("pagehide"));
-    await sembunyikan();
-    expect(laporan()).toHaveLength(0);
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    fireEvent(document, new Event("visibilitychange"));
     cleanup();
-    pasang({ antiContek: true });
+    Object.defineProperty(document, "hidden", { configurable: true, value: false });
+  };
+
+  it("keluar lagi selagi dijeda tetap dihitung, dan di batasnya dikumpulkan", async () => {
+    batas = 4;
+    await pasangTerawasi({ maksPelanggaran: 4 });
+    for (let kali = 1; kali <= 3; kali++) {
+      await sembunyikan();
+      expect(screen.getByRole("alert").textContent).toContain(`${kali} dari 4`);
+    }
+    expect(replace).not.toHaveBeenCalled();
     await sembunyikan();
+    expect(laporan()).toHaveLength(4);
+    expect(replace).toHaveBeenCalledWith("/siswa/ujian/k1/hasil");
+  });
+
+  it("sekali keluar dihitung sekali, walau lama dan memicu beberapa kejadian", async () => {
+    const fokus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    await pasangTerawasi();
+    fireEvent(window, new Event("blur"));
+    await maju(30);
+    await sembunyikan(30);
+    expect(laporan()).toHaveLength(1);
+    expect(laporan()[0].isi).toMatchObject({ jenis: ["keluar-jendela"] });
+
+    fokus.mockReturnValue(true);
+    fireEvent(window, new Event("focus"));
+    fokus.mockReturnValue(false);
+    fireEvent(window, new Event("blur"));
+    await maju(3);
+    expect(laporan()).toHaveLength(2);
+    fokus.mockRestore();
+  });
+
+  it("menutup atau memuat ulang halaman langsung dihitung, sekali", async () => {
+    await pasangTerawasi();
+    fireEvent.click(screen.getByRole("radio", { name: /ani/ }));
+    tutupHalaman();
+    await maju(3);
+    expect(panggilan).toEqual([
+      {
+        alamat: "/api/ujian/k1/pelanggaran",
+        metode: "POST",
+        titip: true,
+        isi: {
+          urut: 1,
+          jawaban: { aaaaaaaa: "A" },
+          jenis: ["keluar-halaman"],
+          dasar: 0,
+        },
+      },
+    ]);
+
+    // Titipannya sudah sampai waktu halamannya terbuka lagi.
+    panggilan = [];
+    pasang({ antiContek: true, pelanggaran: 1, terakhir: "keluar-halaman" });
+    expect(screen.getByRole("alert").textContent).toMatch(/memuat ulang.*1 dari 3/);
+    await maju(5);
+    expect(laporan()).toHaveLength(0);
+    // Memuat ulang bukan jalan buat pindah tab tanpa tercatat.
     await sembunyikan();
     expect(laporan()).toHaveLength(1);
-    expect(laporan()[0].isi).toMatchObject({ jenis: ["pindah-tab"] });
-    expect(screen.getByRole("alert").textContent).toMatch(/Pindah tab.*1 dari 3/);
+    expect(laporan()[0].isi).toMatchObject({ jenis: ["pindah-tab"], dasar: 1 });
+  });
+
+  it("titipan yang tidak sampai dikirim ulang begitu halamannya dibuka", async () => {
+    await pasangTerawasi();
+    tutupHalaman();
+    panggilan = [];
+    pasang({ antiContek: true });
+    expect(screen.getByRole("alert").textContent).toMatch(/memuat ulang.*1 dari 3/);
+    await maju(1);
+    expect(laporan()).toHaveLength(1);
+    expect(laporan()[0].isi).toMatchObject({ jenis: ["keluar-halaman"], dasar: 0 });
+  });
+
+  it("memuat ulang selagi dijeda juga dihitung", async () => {
+    await pasangTerawasi();
+    await sembunyikan();
+    tutupHalaman();
+    expect(laporan()).toHaveLength(2);
+    expect(laporan()[1].isi).toMatchObject({ jenis: ["keluar-halaman"], dasar: 1 });
+  });
+
+  it("menutup tab yang sudah ditinggal tidak dihitung dua kali", async () => {
+    await pasangTerawasi();
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    fireEvent(document, new Event("visibilitychange"));
+    await maju(10);
+    tutupHalaman();
+    await maju(3);
+    expect(laporan()).toHaveLength(1);
+  });
+
+  it("tombol kembali dihitung, lalu halamannya dimuat dari awal", async () => {
+    const muatUlang = vi.spyOn(window.location, "reload").mockImplementation(() => {});
+    await pasangTerawasi();
+    fireEvent(window, new Event("popstate"));
+    tutupHalaman();
+    await maju(3);
+    expect(laporan()).toHaveLength(1);
+    expect(laporan()[0]).toMatchObject({ titip: true, isi: { jenis: ["keluar-halaman"] } });
+    expect(muatUlang).toHaveBeenCalledOnce();
+    muatUlang.mockRestore();
+  });
+
+  it("sebelum soalnya tampil, atau setelah dikumpulkan, keluar tidak dihitung", async () => {
+    pasang({ antiContek: true });
+    await sembunyikan();
+    tutupHalaman();
+    expect(laporan()).toHaveLength(0);
+
+    server = () => new Promise(() => {});
+    await pasangTerawasi();
+    fireEvent.click(screen.getByRole("button", { name: "Kumpulkan" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ya, kumpulkan" }));
+    tutupHalaman();
+    await maju(3);
+    expect(laporan()).toHaveLength(0);
   });
 
   it("pelanggaran yang belum terkirim tidak hilang karena memuat ulang", async () => {
@@ -370,21 +485,22 @@ describe("anti-contek", () => {
     expect(laporan()).toHaveLength(0);
   });
 
-  it("yang sudah sampai lewat titipan, atau sudah dimaafkan guru, tidak dikirim lagi", async () => {
-    const simpan = (dasar: number) =>
-      localStorage.setItem(
-        "aksara:k1:111-1:lapor",
-        JSON.stringify({ dasar, jenis: ["cetak", "pindah-tab"] }),
-      );
-    simpan(0);
+  it("yang sudah sampai lewat titipan tidak dikirim lagi", async () => {
+    localStorage.setItem(
+      "aksara:k1:111-1:lapor",
+      JSON.stringify({ babak: 0, dasar: 0, jenis: ["cetak", "pindah-tab"] }),
+    );
     pasang({ antiContek: true, pelanggaran: 1 });
     await maju(1);
     expect(laporan()[0].isi).toMatchObject({ jenis: ["pindah-tab"], dasar: 1 });
-    cleanup();
+  });
 
+  it("yang sudah dimaafkan guru lewat Buka lagi tidak ikut terkirim lagi", async () => {
+    await pasangTerawasi({ maksPelanggaran: 1 });
+    tutupHalaman();
     panggilan = [];
-    simpan(2);
-    pasang({ antiContek: true, pelanggaran: 0 });
+    pasang({ antiContek: true, maksPelanggaran: 1, babak: 1 });
+    expect(screen.queryByRole("alert")).toBeNull();
     await maju(120);
     expect(laporan()).toHaveLength(0);
   });

@@ -20,6 +20,7 @@ export type Kiriman = z.infer<typeof kirimanSchema>;
 export const PELANGGARAN = {
   "pindah-tab": "Pindah tab atau aplikasi",
   "keluar-jendela": "Keluar dari jendela ujian",
+  "keluar-halaman": "Keluar atau memuat ulang halaman ujian",
   "keluar-layar-penuh": "Keluar dari layar penuh",
   "salin-tempel": "Mencoba menyalin atau menempel",
   cetak: "Mencoba mencetak soal",
@@ -72,5 +73,7 @@ export type Sesi = {
   hasil: Hasil | null;
   nilaiEsai: NilaiEsai;
   pelanggaran: { jenis: JenisPelanggaran; pada: Date }[];
+  /** Bertambah tiap guru menekan Buka lagi, supaya hitungan lama tidak ikut. */
+  babak: number;
   dihentikan: Dihentikan | null;
 };

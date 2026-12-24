@@ -19,6 +19,7 @@ import {
 } from "@/features/pemakaian/pemakaian.service";
 import {
   bukaLagi,
+  hentikanYangMencapaiBatas,
   izinkanPindah,
   paksaKumpul,
   simpanNilaiEsai,
@@ -210,6 +211,7 @@ describe("tindakan guru", () => {
     const sesi = (await ambilSesi(kuis.id, sesiId, lanjut.kunci))!;
     expect(sesi).toMatchObject({
       status: "mengerjakan",
+      babak: 1,
       jawaban: JAWABAN,
       pelanggaran: [],
       hasil: null,
@@ -239,6 +241,49 @@ describe("tindakan guru", () => {
     ).resolves.toBe(false);
     await kumpulkan(kuis.id, sesiId, lagi.kunci, { jawaban: {}, urut: 0 });
     await expect(bukaLagi(kuis, sesiId, guru)).rejects.toThrow(/yang dihentikan/);
+  });
+});
+
+describe("batas pelanggaran diturunkan selagi ujian jalan", () => {
+  const langgar = async (kuis: Kuis, oleh: SiswaMasuk, jumlah: number) => {
+    const sesi = await mulai(kuis, oleh);
+    const jenis = Array<JenisPelanggaran>(jumlah).fill("pindah-tab");
+    const isi = { jawaban: {}, urut: 1 };
+    await simpanJawaban(kuis.id, sesi.sesiId, sesi.kunci, isi, { jenis, dasar: 0 });
+    return sesi;
+  };
+
+  it("yang sudah mencapainya dihentikan, dan jawaban terakhirnya masih masuk", async () => {
+    const kuis = await ujian({ maksPelanggaran: 5 });
+    const { sesiId, kunci } = await langgar(kuis, ani, 3);
+    await langgar(kuis, budi, 2);
+
+    expect(await hentikanYangMencapaiBatas({ ...kuis, maksPelanggaran: 3 })).toBe(1);
+    expect(
+      await simpanJawaban(kuis.id, sesiId, kunci, { jawaban: {}, urut: 2 }),
+    ).toMatchObject({ sisaDetik: 0 });
+    await kumpulkan(kuis.id, sesiId, kunci, { jawaban: JAWABAN, urut: 3 });
+    expect(await sesiTerakhir(kuis.id, ani.nis)).toMatchObject({
+      status: "selesai",
+      jawaban: JAWABAN,
+      dihentikan: { oleh: "pelanggaran" },
+    });
+    expect(await sesiTerakhir(kuis.id, budi.nis)).toMatchObject({
+      status: "mengerjakan",
+      dihentikan: null,
+    });
+    // Disimpan lagi tanpa perubahan tidak mengusik siapa pun.
+    expect(await hentikanYangMencapaiBatas({ ...kuis, maksPelanggaran: 3 })).toBe(0);
+  });
+
+  it("batas 0 atau tanpa anti-contek tidak menghentikan siapa pun", async () => {
+    const kuis = await ujian({ maksPelanggaran: 5 });
+    await langgar(kuis, ani, 3);
+    expect(await hentikanYangMencapaiBatas({ ...kuis, maksPelanggaran: 0 })).toBe(0);
+    expect(
+      await hentikanYangMencapaiBatas({ ...kuis, maksPelanggaran: 1, antiContek: false }),
+    ).toBe(0);
+    expect(await sesiTerakhir(kuis.id, ani.nis)).toMatchObject({ dihentikan: null });
   });
 });
 

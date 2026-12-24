@@ -93,8 +93,9 @@ Yang perlu diketahui:
 
 Yang perlu diketahui:
 
-- **Anti-contek:** yang dicatat adalah pindah tab, keluar jendela, keluar layar penuh, salin tempel, mencetak, dan tombol tangkap layar. Browser biasa tidak bisa mengunci layar atau melihat HP kedua, jadi pengawas tetap perlu.
-- **Bukan bukti:** pemberitahuan yang muncul sendiri juga bisa tercatat. Tanya siswanya dulu, lalu tekan **Buka lagi** kalau memang salah paham.
+- **Anti-contek:** yang dicatat adalah pindah tab, keluar jendela, keluar layar penuh, salin tempel, mencetak, tombol tangkap layar, dan keluar dari halaman ujian: ditutup, dimuat ulang, tombol kembali, atau pindah ke situs lain. Semuanya langsung dihitung, tanpa toleransi waktu. Keluar lagi selagi ujiannya dijeda juga dihitung. Browser biasa tidak bisa mengunci layar atau melihat HP kedua, jadi pengawas tetap perlu.
+- **Batas pelanggaran:** begitu tercapai, jawabannya langsung dikumpulkan. Isi 1 kalau mau sekali keluar langsung selesai, atau 0 kalau cuma mau dicatat. Kalau batasnya diturunkan selagi ujian jalan, siswa yang sudah mencapainya ikut dihentikan.
+- **Bukan bukti:** pemberitahuan yang muncul sendiri dan laptop yang memuat ulang sendiri juga bisa tercatat. Tanya siswanya dulu, lalu tekan **Buka lagi** kalau memang tidak sengaja.
 - **Jatah harian:** peringatan muncul di halaman ujian kalau semua ujian di hari itu diperkirakan melewati jatah gratis Firebase.
 
 ## Memulihkan cadangan

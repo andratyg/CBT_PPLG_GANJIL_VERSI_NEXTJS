@@ -63,6 +63,7 @@ describe("barisRekap", () => {
         : { benar: 1, jumlahPg: 2, poin: 1, poinMaks: 2, nilai, menungguEsai: false },
     nilaiEsai: {},
     pelanggaran: [],
+    babak: 0,
     dihentikan: null,
     ...ubahan,
   });

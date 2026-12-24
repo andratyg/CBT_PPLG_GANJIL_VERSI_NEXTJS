@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { catatPemakaian } from "@/features/pemakaian/pemakaian.service";
+import { hentikanYangMencapaiBatas } from "@/features/pengerjaan/pengawasan.service";
 import { jawab, type HasilAksi } from "@/lib/aksi";
 import { wajibGuru } from "@/lib/sesi";
 
@@ -38,10 +39,13 @@ export async function ubahUjian(
   const isi = bacaFormKuis(form);
   if (!isi.success) return { ok: false, pesan: isi.error.issues[0].message };
   return jawab(async () => {
-    await wajibKuis(id, guru);
+    const kuis = await wajibKuis(id, guru);
     await ubahPengaturan(id, isi.data);
+    const dihentikan = await hentikanYangMencapaiBatas({ ...kuis, ...isi.data });
     segarkan();
-    return "Pengaturan disimpan.";
+    return dihentikan > 0
+      ? `Pengaturan disimpan. ${dihentikan} siswa yang sudah mencapai batasnya dihentikan.`
+      : "Pengaturan disimpan.";
   });
 }
 

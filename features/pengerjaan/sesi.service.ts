@@ -66,6 +66,7 @@ export function jadiSesi(dokumen: DocumentSnapshot): Sesi {
         pada: pada.toDate(),
       }),
     ),
+    babak: isi.babak ?? 0,
     dihentikan: isi.dihentikan
       ? { ...isi.dihentikan, pada: isi.dihentikan.pada.toDate() }
       : null,
@@ -168,6 +169,7 @@ export async function mulaiSesi(
       hasil: null,
       nilaiEsai: {},
       pelanggaran: [],
+      babak: 0,
       dihentikan: null,
     });
     return { selesai: false, sesiId: dokumen.id, kunci };

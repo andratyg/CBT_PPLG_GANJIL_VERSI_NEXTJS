@@ -18,16 +18,20 @@ const bisaLayarPenuh = () => document.fullscreenEnabled;
  */
 export function usePengawasan(
   aktif: boolean,
-  { kuisId, sesiId }: { kuisId: string; sesiId: string },
+  {
+    kuisId,
+    sesiId,
+    terakhir: terakhirAwal,
+  }: { kuisId: string; sesiId: string; terakhir: JenisPelanggaran | null },
   lapor: (jenis: JenisPelanggaran) => void,
 ) {
   const [terbuka, setTerbuka] = useState(!aktif);
-  // Memuat ulang halaman menutup soal tanpa dicatat. Supaya itu tidak jadi
-  // jalan buat pindah tab, gerbangnya ikut diawasi sampai ada yang tercatat.
-  const [dimuatUlang] = useState(() => aktif && pernahDibuka(kuisId, sesiId));
-  const [terakhir, setTerakhir] = useState<JenisPelanggaran | null>(null);
+  const [terakhir, setTerakhir] = useState(aktif ? terakhirAwal : null);
+  const [pernahTampil] = useState(() => aktif && pernahDibuka(kuisId, sesiId));
   const [gagal, setGagal] = useState(false);
   const dicatatPada = useRef(-Infinity);
+  /** Sedang di luar ujian. Sekali keluar dihitung sekali, selama apa pun. */
+  const diLuar = useRef(false);
 
   const catat = useEffectEvent((jenis: JenisPelanggaran) => {
     setTerbuka(false);
@@ -37,37 +41,76 @@ export function usePengawasan(
     lapor(jenis);
   });
 
-  const diawasi = aktif && (terbuka || (dimuatUlang && terakhir === null));
+  // Begitu soalnya pernah tampil, keluar tetap dihitung walau sedang dijeda.
+  // Kalau tidak, siswa bebas pindah tab asal tidak menekan "Kembali ke ujian".
+  const diawasi = aktif && (terbuka || pernahTampil || terakhir !== null);
   useEffect(() => {
     if (!diawasi) return;
     let tunggu: ReturnType<typeof setTimeout>;
     const kendali = new AbortController();
-    const hentikan = () => {
+    const { signal } = kendali;
+    const keluar = (jenis: JenisPelanggaran) => {
+      if (diLuar.current) return;
+      diLuar.current = true;
+      catat(jenis);
+    };
+    const kembali = () => {
+      diLuar.current = false;
+    };
+
+    document.addEventListener(
+      "visibilitychange",
+      () => (document.hidden ? keluar("pindah-tab") : kembali()),
+      { signal },
+    );
+    window.addEventListener(
+      "blur",
+      () => {
+        tunggu = setTimeout(() => {
+          if (!document.hasFocus()) keluar("keluar-jendela");
+        }, TUNGGU_FOKUS_MS);
+      },
+      { signal },
+    );
+    window.addEventListener("focus", kembali, { signal });
+    // Ditutup, dimuat ulang, atau pindah ke situs lain di tab yang sama.
+    // `capture` supaya didahulukan dari titipan jawaban, jadi cukup satu kiriman.
+    window.addEventListener("pagehide", () => keluar("keluar-halaman"), {
+      signal,
+      capture: true,
+    });
+    window.addEventListener("pageshow", kembali, { signal });
+    // Tombol kembali cuma mengganti isi halaman, tanpa `pagehide`. Dimuat dari
+    // awal supaya kalau siswa maju lagi, hitungannya dari server, bukan cache.
+    window.addEventListener(
+      "popstate",
+      () => {
+        keluar("keluar-halaman");
+        window.location.reload();
+      },
+      { signal },
+    );
+
+    // Tarik ke bawah di HP memuat ulang halaman, padahal siswanya cuma menggulir.
+    const { style } = document.documentElement;
+    style.overscrollBehavior = "none";
+    return () => {
       clearTimeout(tunggu);
       kendali.abort();
+      style.overscrollBehavior = "";
     };
+  }, [diawasi]);
+
+  // Yang ini cuma berlaku selama soalnya kelihatan.
+  useEffect(() => {
+    if (!aktif || !terbuka) return;
+    const kendali = new AbortController();
     const dengar = (
       sasaran: EventTarget,
       nama: string,
       kerja: (event: Event) => void,
     ) => sasaran.addEventListener(nama, kerja, { signal: kendali.signal });
 
-    dengar(document, "visibilitychange", () => {
-      if (document.hidden) catat("pindah-tab");
-    });
-    dengar(window, "blur", () => {
-      tunggu = setTimeout(() => {
-        if (!document.hasFocus()) catat("keluar-jendela");
-      }, TUNGGU_FOKUS_MS);
-    });
-    // Memuat ulang atau menutup halaman bukan pindah tab. Kalau halamannya
-    // kembali dari cache browser, siswa masuk lagi lewat tombol.
-    dengar(window, "pagehide", () => {
-      kendali.abort();
-      setTerbuka(false);
-    });
-    // Selagi di gerbang, soalnya tidak kelihatan. Jadi cukup yang di atas.
-    if (!terbuka) return hentikan;
     dengar(document, "fullscreenchange", () => {
       if (!layarPenuh()) catat("keluar-layar-penuh");
     });
@@ -84,8 +127,8 @@ export function usePengawasan(
     dengar(document, "keyup", (event) => {
       if ((event as KeyboardEvent).key === "PrintScreen") catat("tangkap-layar");
     });
-    return hentikan;
-  }, [diawasi, terbuka]);
+    return () => kendali.abort();
+  }, [aktif, terbuka]);
 
   useEffect(
     () => () => {

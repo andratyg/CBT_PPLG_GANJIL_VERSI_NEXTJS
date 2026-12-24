@@ -35,23 +35,30 @@ export function usePengerjaan({
   server,
   sisaDetik,
   pelanggaran: pelanggaranAwal,
+  terakhir,
+  babak,
 }: {
   kuisId: string;
   sesiId: string;
   server: Kiriman;
   sisaDetik: number;
   pelanggaran: number;
+  terakhir: JenisPelanggaran | null;
+  babak: number;
 }) {
   const router = useRouter();
   const [isi, setIsi] = useState(() => bacaLokal(kuisId, sesiId, server));
   const [sisa, setSisa] = useState(sisaDetik);
   const [status, setStatus] = useState<StatusKirim>("aman");
-  const [tertunda] = useState(() => bacaAntrean(kuisId, sesiId, pelanggaranAwal));
+  const [tertunda] = useState(() =>
+    bacaAntrean(kuisId, sesiId, { babak, tercatat: pelanggaranAwal }),
+  );
   const [pelanggaran, setPelanggaran] = useState(pelanggaranAwal + tertunda.length);
   /** Pelanggaran yang belum sampai ke server, misalnya karena internet putus. */
   const antrean = useRef<JenisPelanggaran[]>([...tertunda]);
   const tercatat = useRef(pelanggaranAwal);
   const simpanSekarang = useRef(() => {});
+  const sudahDititip = useRef(false);
   const isiTerbaru = useRef(isi);
   // Jam browser bisa diubah siswa, jadi yang dipakai performance.now().
   const habisPada = useRef<number | null>(null);
@@ -101,11 +108,20 @@ export function usePengerjaan({
   const simpanAntrean = useCallback(
     () =>
       tulisAntrean(kuisId, sesiId, {
+        babak,
         dasar: tercatat.current,
         jenis: antrean.current.slice(0, 20),
       }),
-    [kuisId, sesiId],
+    [kuisId, sesiId, babak],
   );
+
+  /** Halaman ditinggal: browser yang mengirimkan, walau halamannya sudah hilang. */
+  const titip = useCallback(() => {
+    if (berhenti.current) return;
+    sudahDititip.current = true;
+    const ada = antrean.current.length > 0;
+    kirim(ada ? "pelanggaran" : "simpan", true).catch(() => {});
+  }, [kirim]);
 
   // Kirim berkala. Jeda pertama diacak supaya satu kelas tidak bersamaan.
   useEffect(() => {
@@ -117,6 +133,7 @@ export function usePengerjaan({
       if (berhenti.current || sibuk) return;
       clearTimeout(jadwal);
       sibuk = true;
+      sudahDititip.current = false;
       let jeda = JEDA_SIMPAN_DETIK * 1000;
       const dilaporkan = Math.min(antrean.current.length, 20);
       try {
@@ -149,12 +166,8 @@ export function usePengerjaan({
       jadwal = setTimeout(simpan, jeda);
     }
 
-    // Halaman ditutup atau dimuat ulang: titip jawaban terakhir ke browser.
-    const titip = () => {
-      if (!berhenti.current) {
-        const ada = antrean.current.length > 0;
-        kirim(ada ? "pelanggaran" : "simpan", true).catch(() => {});
-      }
+    const titipTerakhir = () => {
+      if (!sudahDititip.current) titip();
     };
     simpanSekarang.current = simpan;
 
@@ -165,13 +178,13 @@ export function usePengerjaan({
         : (0.3 + 0.7 * Math.random()) * JEDA_SIMPAN_DETIK * 1000,
     );
     window.addEventListener("online", simpan);
-    window.addEventListener("pagehide", titip);
+    window.addEventListener("pagehide", titipTerakhir);
     return () => {
       clearTimeout(jadwal);
       window.removeEventListener("online", simpan);
-      window.removeEventListener("pagehide", titip);
+      window.removeEventListener("pagehide", titipTerakhir);
     };
-  }, [kirim, tutup, simpanAntrean]);
+  }, [kirim, titip, tutup, simpanAntrean]);
 
   useEffect(() => {
     habisPada.current ??= performance.now() + sisaDetik * 1000;
@@ -202,19 +215,32 @@ export function usePengerjaan({
       jawaban: { ...isiTerbaru.current.jawaban, [soalId]: jawaban },
     };
     isiTerbaru.current = baru;
+    sudahDititip.current = false;
     tulisLokal(kuisId, sesiId, baru);
     setIsi(baru);
   };
 
   const lapor = useCallback(
     (jenis: JenisPelanggaran) => {
+      if (berhenti.current) return;
       antrean.current.push(jenis);
       simpanAntrean();
       setPelanggaran((n) => n + 1);
-      simpanSekarang.current();
+      // Kiriman biasa dibatalkan browser kalau halamannya ditutup.
+      if (jenis === "keluar-halaman") titip();
+      else simpanSekarang.current();
     },
-    [simpanAntrean],
+    [simpanAntrean, titip],
   );
 
-  return { jawaban: isi.jawaban, sisa, status, jawab, kumpulkan, pelanggaran, lapor };
+  return {
+    jawaban: isi.jawaban,
+    sisa,
+    status,
+    jawab,
+    kumpulkan,
+    pelanggaran,
+    terakhir: tertunda.at(-1) ?? terakhir,
+    lapor,
+  };
 }

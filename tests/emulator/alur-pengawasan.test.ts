@@ -26,6 +26,9 @@ let token: string;
 const kirimJawaban = (tujuan: string, isi: object) =>
   ani.api(`/api/ujian/${ujian}${tujuan}`, "POST", { urut: 1, jawaban: JAWABAN, ...isi });
 
+/** Lewat dari jeda minimal antarkiriman di server. */
+const jedaKiriman = () => new Promise((r) => setTimeout(r, 1600));
+
 async function mulai(tombol: string) {
   await ani.buka(`/siswa/token/${token}`);
   await ani.kirim(tombol);
@@ -82,9 +85,9 @@ describe("siswa melanggar", () => {
     expect(await satu.json()).toMatchObject({ selesai: false, pelanggaran: 1 });
     expect((await kirimJawaban("/pelanggaran", { jenis: ["cetak"], dasar: 1 })).status).toBe(429);
     expect((await kirimJawaban("/pelanggaran", { jenis: ["ngawur"], dasar: 1 })).status).toBe(429);
-    await new Promise((r) => setTimeout(r, 1600));
+    await jedaKiriman();
     expect((await kirimJawaban("/pelanggaran", { jenis: ["ngawur"], dasar: 1 })).status).toBe(400);
-    await new Promise((r) => setTimeout(r, 1600));
+    await jedaKiriman();
     const dua = await kirimJawaban("/pelanggaran", { jenis: ["cetak"], dasar: 1 });
     expect(await dua.json()).toMatchObject({ selesai: true, pelanggaran: 2 });
 
@@ -121,8 +124,27 @@ describe("guru mengawasi", () => {
     expect(ani.mentah).toContain("Mencatat");
   });
 
+  it("menurunkan batasnya, dan siswa yang sudah mencapainya langsung berhenti", async () => {
+    await jedaKiriman();
+    const laporan = { jenis: ["keluar-halaman"], dasar: 0 };
+    const satu = await kirimJawaban("/pelanggaran", laporan);
+    expect(await satu.json()).toMatchObject({ selesai: false, pelanggaran: 1 });
+
+    await guru.buka(`/guru/ujian/${ujian}/atur`);
+    await guru.kirim("Simpan", { maksPelanggaran: "1" });
+    const simpan = await ani.api(`/api/ujian/${ujian}`, "PUT", { urut: 1, jawaban: {} });
+    expect(await simpan.json()).toMatchObject({ sisaDetik: 0, pelanggaran: 1 });
+    expect(guru.teks).toContain("1 siswa yang sudah mencapai batasnya dihentikan");
+
+    await guru.buka(`/guru/ujian/${ujian}/hasil/${ANI}-1`);
+    expect(guru.teks).toContain("Keluar atau memuat ulang halaman ujian");
+    await guru.kirim("Buka lagi");
+    await mulai("Lanjutkan");
+  });
+
   it("menghentikan, lalu jawaban terakhir siswa masuk", async () => {
     expect(await guru.aksi("paksaKumpulSiswa", ujian, `${ANI}-1`)).toContain("dihentikan");
+    await jedaKiriman();
     const simpan = await ani.api(`/api/ujian/${ujian}`, "PUT", { urut: 2, jawaban: {} });
     expect(await simpan.json()).toMatchObject({ selesai: false, sisaDetik: 0 });
     expect((await kirimJawaban("/kumpul", { urut: 3 })).status).toBe(200);

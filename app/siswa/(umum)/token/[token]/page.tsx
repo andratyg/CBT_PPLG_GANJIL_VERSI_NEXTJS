@@ -53,7 +53,16 @@ export default async function HalamanMulai({
                 ) : (
                   <li>Waktunya langsung jalan begitu kamu mulai.</li>
                 )}
-                <li>Jawaban tersimpan otomatis, jadi aman kalau halaman tertutup.</li>
+                <li>Jawaban tersimpan otomatis, jadi tidak hilang kalau internet putus.</li>
+                {kuis.antiContek && (
+                  <li>
+                    Wajib layar penuh. Pindah tab, menutup, atau memuat ulang halaman ujian
+                    langsung dihitung pelanggaran
+                    {kuis.maksPelanggaran > 0 &&
+                      `, dan di pelanggaran ke-${kuis.maksPelanggaran} jawabanmu dikumpulkan`}
+                    .
+                  </li>
+                )}
                 {kuis.tipe === "ujian" && <li>Ujian ini cuma bisa dikerjakan sekali.</li>}
               </ul>
               <FormAksi

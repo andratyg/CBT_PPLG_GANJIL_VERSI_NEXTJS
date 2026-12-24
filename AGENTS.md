@@ -28,7 +28,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Kunci jawaban dan bobot soal tidak boleh sampai ke browser siswa.
 - Waktu ujian dihitung server dari `batasPada` di dokumen sesi. Browser cuma diberi sisa detiknya.
 - Selama ujian, satu siswa cuma boleh menulis sekali tiap menit lewat `/api/ujian/[id]`. Jangan tambah kiriman per jawaban.
-- Pelanggaran dan jawaban ditutup server dalam satu transaksi di `simpanJawaban`. Laporan dari browser cuma petunjuk, bukan bukti.
+- Pelanggaran dan jawaban ditutup server dalam satu transaksi di `simpanJawaban`. Laporan dari browser cuma petunjuk, bukan bukti. Batasnya cuma dibaca waktu ada laporan, supaya simpan tiap menit tetap satu bacaan, jadi perubahan batas ditangani `hentikanYangMencapaiBatas`.
 - Halaman pantau membaca Firestore langsung dari browser guru, dibatasi `firestore.rules`. Halaman lain tidak boleh memuat `lib/firestore-client.ts`.
 - Koleksi baru harus ditambahkan ke daftar di `features/cadangan/cadangan.service.ts`, kalau tidak, isinya tidak ikut dicadangkan.
 - Jatah gratis Firestore cuma 20 ribu tulisan dan 50 ribu bacaan per hari. Hitung dulu sebelum menambah bacaan atau tulisan yang berulang.
