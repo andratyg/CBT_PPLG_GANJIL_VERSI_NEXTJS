@@ -63,4 +63,11 @@ describe("FormMasuk", () => {
     isiDanKirim(akun.email, akun.password);
     await screen.findByText("Akun ini belum terdaftar sebagai guru.");
   });
+
+  it("internet putus setelah password benar jadi pesan, bukan halaman error", async () => {
+    masukGuru.mockRejectedValue(new TypeError("Failed to fetch"));
+    isiDanKirim(akun.email, akun.password);
+    await screen.findByText(/Cek internet/);
+    expect(screen.getByLabelText<HTMLInputElement>("Email").value).toBe(akun.email);
+  });
 });

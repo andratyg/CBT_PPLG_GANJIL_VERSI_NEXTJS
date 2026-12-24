@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import type { Pengguna } from "@/features/auth/auth.schema";
-import { bacaSesi, UMUR_SESI_MS } from "@/features/auth/auth.service";
+import { bacaSesi } from "@/features/auth/auth.service";
 
 import { COOKIE_SESI_GURU } from "./cookie";
 
@@ -29,12 +29,14 @@ export async function wajibAdmin(): Promise<Pengguna> {
 }
 
 export async function pasangSesi(nilai: string) {
+  // Tanpa maxAge, jadi hilang waktu browser ditutup. Kalau tidak, siswa yang
+  // memakai komputer lab sesudahnya langsung masuk portal guru. Batas 12
+  // jamnya ada di dalam cookie Firebase.
   (await cookies()).set(COOKIE_SESI_GURU, nilai, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: UMUR_SESI_MS / 1000,
   });
 }
 
