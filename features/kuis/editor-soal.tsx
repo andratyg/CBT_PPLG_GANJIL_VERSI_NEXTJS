@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 
 import { Isian, Kartu, Pesan, Tombol } from "@/components/dasar";
 import type { HasilAksi } from "@/lib/aksi";
+import { cobaKirim } from "@/lib/pakai-aksi";
 
 import { bacaBerkasSoal, simpanDaftarSoal } from "./soal.actions";
 import { HURUF, MAKS_SOAL, type Huruf, type Soal } from "./soal.schema";
@@ -66,8 +67,20 @@ export function EditorSoal({
   useEffect(() => {
     if (!berubah) return;
     const tahan = (event: BeforeUnloadEvent) => event.preventDefault();
+    // Pindah halaman lewat tautan tidak memicu beforeunload.
+    const tanya = (event: MouseEvent) => {
+      const tautan = (event.target as Element).closest("a[href]:not([download])");
+      if (tautan && !confirm("Ada soal yang belum disimpan. Tinggalkan halaman ini?")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
     window.addEventListener("beforeunload", tahan);
-    return () => window.removeEventListener("beforeunload", tahan);
+    window.addEventListener("click", tanya, true);
+    return () => {
+      window.removeEventListener("beforeunload", tahan);
+      window.removeEventListener("click", tanya, true);
+    };
   }, [berubah]);
 
   const ganti = (baru: SoalDraf[]) => {
@@ -84,7 +97,9 @@ export function EditorSoal({
 
   const simpan = () =>
     mulai(async () => {
-      const jawaban = await simpanDaftarSoal(kuisId, daftar.map(jadiKiriman));
+      const jawaban = await cobaKirim(() =>
+        simpanDaftarSoal(kuisId, daftar.map(jadiKiriman)),
+      );
       setHasil(jawaban);
       // Yang diketik selama menunggu server tetap dihitung belum disimpan.
       if (jawaban.ok) setTersimpan(daftar);
@@ -92,7 +107,12 @@ export function EditorSoal({
 
   const impor = (form: FormData) =>
     mulai(async () => {
-      const { soal, galat } = await bacaBerkasSoal(form);
+      const isi = await cobaKirim(
+        () => bacaBerkasSoal(form),
+        "Berkasnya belum terkirim. Pilih ulang berkasnya, cek internetnya, lalu coba lagi.",
+      );
+      if ("pesan" in isi) return setGalat([isi.pesan]);
+      const { soal, galat } = isi;
       setGalat(galat);
       if (soal.length === 0) return;
       setDaftar((sekarang) => [...sekarang, ...soal.map(jadiDraf)]);

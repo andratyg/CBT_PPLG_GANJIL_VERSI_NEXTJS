@@ -82,6 +82,7 @@ export async function mulaiSesi(
   siswa: SiswaMasuk,
   kunciBrowser: string | null,
 ): Promise<HasilMulai> {
+  const kunci = kunciBrowser ?? randomBytes(24).toString("base64url");
   const { docs } = await koleksiSesi(kuis.id).where("nis", "==", siswa.nis).get();
   await tutupYangLewat(kuis.id, docs);
   const jumlah: number = terakhir(docs)?.get("percobaan") ?? 0;
@@ -95,16 +96,13 @@ export async function mulaiSesi(
     const kini = Date.now();
 
     if (lama?.get("status") === "mengerjakan") {
-      const perangkatSama =
-        kunciBrowser !== null &&
-        lama.get("kunciPerangkat") === hashKunci(kunciBrowser);
+      const perangkatSama = lama.get("kunciPerangkat") === hashKunci(kunci);
       const diam = kini - lama.get("tandaTerakhir").toMillis();
       if (!perangkatSama && diam < PERANGKAT_MATI_MS) {
         throw new PesanPengguna(
           "Ujianmu sedang terbuka di perangkat lain. Kalau perangkat itu bermasalah, tunggu 3 menit lalu coba lagi.",
         );
       }
-      const kunci = perangkatSama ? kunciBrowser : randomBytes(24).toString("base64url");
       tx.update(lama.ref, {
         kunciPerangkat: hashKunci(kunci),
         tandaTerakhir: Timestamp.fromMillis(kini),
@@ -119,7 +117,6 @@ export async function mulaiSesi(
     const alasan = alasanDitolak(kuis, siswa);
     if (alasan) throw new PesanPengguna(alasan);
 
-    const kunci = randomBytes(24).toString("base64url");
     const dokumen = dokumenKe(percobaan);
     tx.create(dokumen, {
       nis: siswa.nis,

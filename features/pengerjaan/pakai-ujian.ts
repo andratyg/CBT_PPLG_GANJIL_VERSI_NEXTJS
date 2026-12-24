@@ -131,6 +131,16 @@ export function usePengerjaan({
     return () => clearInterval(detak);
   }, [sisaDetik, kumpulkan]);
 
+  // Kalau ujian yang sama terbuka di dua tab, keduanya memakai yang terbaru.
+  useEffect(() => {
+    const samakan = () => {
+      isiTerbaru.current = bacaLokal(kuisId, sesiId, isiTerbaru.current);
+      setIsi(isiTerbaru.current);
+    };
+    window.addEventListener("storage", samakan);
+    return () => window.removeEventListener("storage", samakan);
+  }, [kuisId, sesiId]);
+
   const jawab = (soalId: string, jawaban: string) => {
     const baru = {
       urut: isiTerbaru.current.urut + 1,
