@@ -1,15 +1,13 @@
-import { spawn, type ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { simpanPengguna } from "@/features/auth/auth.service";
 import { adminAuth, db } from "@/lib/firebase-admin";
 
-// Menjalankan hasil `next build` sungguhan, lalu mengetuknya lewat HTTP.
-const PORT = 3100;
-const SITUS = `http://localhost:${PORT}`;
+import { nyalakanServer, SITUS } from "./server";
+
 const PASSWORD = "password-tes";
-let server: ChildProcess;
+let matikan: () => Promise<void>;
 
 const buka = (jalur: string, cookie?: string) =>
   fetch(SITUS + jalur, {
@@ -59,20 +57,10 @@ beforeAll(async () => {
     namaSekolah: "Sekolah Contoh",
   });
 
-  server = spawn(
-    process.execPath,
-    ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)],
-    { stdio: "inherit", env: { ...process.env, NODE_ENV: "production" } },
-  );
-  await vi.waitFor(async () => expect((await buka("/masuk")).status).toBe(200), {
-    timeout: 30_000,
-    interval: 200,
-  });
+  matikan = await nyalakanServer();
 });
 
-afterAll(() => {
-  server?.kill();
-});
+afterAll(() => matikan?.());
 
 describe("tanpa login", () => {
   it("beranda menampilkan nama sekolah dari pengaturan", async () => {
@@ -82,6 +70,7 @@ describe("tanpa login", () => {
   it.each([
     ["tanpa cookie", undefined],
     ["dengan cookie palsu", "aksara_guru=palsu"],
+    ["dengan cookie siswa", "aksara_siswa=palsu"],
   ])("portal guru dialihkan ke halaman masuk %s", async (_, cookie) => {
     const jawaban = await buka("/guru", cookie);
     expect(jawaban.status).toBe(307);
@@ -90,6 +79,16 @@ describe("tanpa login", () => {
 
   it("cookie palsu tidak membuat halaman masuk berputar-putar", async () => {
     expect((await buka("/masuk", "aksara_guru=palsu")).status).toBe(200);
+  });
+
+  it("halaman siswa dialihkan ke beranda", async () => {
+    for (const cookie of [undefined, "aksara_siswa=palsu", "aksara_guru=palsu"]) {
+      for (const jalur of ["/siswa", "/siswa/ganti-kode"]) {
+        const jawaban = await buka(jalur, cookie);
+        expect(jawaban.status).toBe(307);
+        expect(new URL(jawaban.headers.get("location")!, SITUS).pathname).toBe("/");
+      }
+    }
   });
 
   it.each(["/register", "/daftar"])("%s tidak ada", async (jalur) => {

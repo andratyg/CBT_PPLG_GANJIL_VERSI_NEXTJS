@@ -20,7 +20,7 @@ export default async function HalamanMasuk() {
           Akun guru dibuatkan admin. Belum punya? Hubungi admin sekolah.
         </p>
         <FormMasuk />
-        <Link href="/" className="mt-6 inline-block text-teal underline">
+        <Link href="/" className="mt-6 inline-block text-teal-tua underline">
           Kembali ke beranda
         </Link>
       </div>

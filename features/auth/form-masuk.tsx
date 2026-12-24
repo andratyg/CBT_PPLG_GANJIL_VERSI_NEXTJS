@@ -4,6 +4,7 @@ import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { useActionState } from "react";
 
 import { clientAuth } from "@/lib/firebase-client";
+import { cobaKirim } from "@/lib/pakai-aksi";
 
 import { masukGuru } from "./auth.actions";
 import { pesanGagalMasuk } from "./auth.pesan";
@@ -31,7 +32,7 @@ async function kirim(_: Keadaan, form: FormData): Promise<Keadaan> {
     return { email, pesan: pesanGagalMasuk((error as { code?: string }).code) };
   }
 
-  const { pesan } = await masukGuru(idToken);
+  const { pesan } = await cobaKirim(() => masukGuru(idToken));
   return { email, pesan };
 }
 

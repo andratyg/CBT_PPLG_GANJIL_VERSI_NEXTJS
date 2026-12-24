@@ -29,6 +29,11 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    // Bawaannya 1 MB, terlalu kecil buat Excel sekolah yang ada logonya.
+    // Batas Vercel sendiri 4,5 MB.
+    serverActions: { bodySizeLimit: "4mb" },
+  },
   env: {
     NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL: authEmulatorUrl,
   },
