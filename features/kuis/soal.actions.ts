@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 
 import { jawab, PesanPengguna, type HasilAksi } from "@/lib/aksi";
 import { bacaExcel } from "@/lib/excel";
-import { wajibGuru } from "@/lib/sesi";
+import { penggunaSekarang, wajibGuru } from "@/lib/sesi";
 
 import { bacaBarisSoal } from "./impor-soal";
 import { wajibKuis } from "./kuis.service";
@@ -17,6 +17,13 @@ export async function simpanDaftarSoal(
   kuisId: string,
   mentah: unknown,
 ): Promise<NonNullable<HasilAksi>> {
+  // Dialihkan ke halaman masuk berarti semua yang sudah diketik hilang.
+  if (!(await penggunaSekarang())) {
+    return {
+      ok: false,
+      pesan: "Sesimu sudah habis. Masuk lagi di tab baru, lalu simpan dari halaman ini.",
+    };
+  }
   const guru = await wajibGuru();
   const daftar = daftarSoalSchema.safeParse(mentah);
   if (!daftar.success) {

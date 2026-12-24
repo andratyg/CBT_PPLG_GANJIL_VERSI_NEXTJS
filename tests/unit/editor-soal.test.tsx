@@ -92,3 +92,40 @@ it("setelah ada yang mengerjakan, soal tidak bisa ditambah atau dihapus", () => 
   expect(screen.queryByLabelText("Berkas .xlsx")).toBeNull();
   expect(screen.getByLabelText("Pertanyaan")).toBeTruthy();
 });
+
+it("internet putus waktu menyimpan atau mengimpor tidak menghilangkan ketikan", async () => {
+  vi.mocked(simpanDaftarSoal).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  vi.mocked(bacaBerkasSoal).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  render(<EditorSoal kuisId="k1" awal={[PG]} terkunci={false} />);
+  ketik("Pertanyaan", "Ketikan panjang");
+  klik("Simpan 1 soal");
+  expect((await screen.findByRole("alert")).textContent).toMatch(/Cek internet/);
+  expect(screen.getByLabelText<HTMLTextAreaElement>("Pertanyaan").value).toBe(
+    "Ketikan panjang",
+  );
+  expect(screen.getByText(/belum disimpan/)).toBeTruthy();
+
+  fireEvent.submit(screen.getByLabelText("Berkas .xlsx").closest("form")!);
+  await screen.findByText(/Pilih ulang berkasnya/);
+  expect(screen.getAllByLabelText("Pertanyaan")).toHaveLength(1);
+});
+
+it("bertanya dulu kalau guru menekan tautan selagi ada yang belum disimpan", () => {
+  const yakin = vi.fn(() => false);
+  vi.stubGlobal("confirm", yakin);
+  render(
+    <>
+      <a href="#lain">Kembali</a>
+      <EditorSoal kuisId="k1" awal={[PG]} terkunci={false} />
+    </>,
+  );
+  const tekan = () => fireEvent.click(screen.getByText("Kembali"));
+  expect(tekan()).toBe(true);
+  expect(yakin).not.toHaveBeenCalled();
+
+  ketik("Pertanyaan", "Ketikan panjang");
+  expect(tekan()).toBe(false);
+  yakin.mockReturnValue(true);
+  expect(tekan()).toBe(true);
+  vi.unstubAllGlobals();
+});

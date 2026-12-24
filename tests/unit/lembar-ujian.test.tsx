@@ -97,6 +97,18 @@ describe("lembar ujian", () => {
     expect(screen.getByRole<HTMLInputElement>("radio", { name: /cici/ }).checked).toBe(true);
   });
 
+  it("dibuka di dua tab: jawaban dari tab lain ikut masuk", async () => {
+    pasang();
+    localStorage.setItem(
+      "aksara:k1:111-1",
+      JSON.stringify({ urut: 7, jawaban: { aaaaaaaa: "A" } }),
+    );
+    fireEvent(window, new Event("storage"));
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: /ani/ }).checked).toBe(true);
+    await maju(60);
+    expect(panggilan[0].isi).toEqual({ urut: 7, jawaban: { aaaaaaaa: "A" } });
+  });
+
   it("internet putus: memberi tahu, mencoba lagi, dan tidak kehilangan jawaban", async () => {
     server = () => Promise.reject(new TypeError("offline"));
     pasang();

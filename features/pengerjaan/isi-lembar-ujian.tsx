@@ -15,7 +15,7 @@ const LABEL = ["A", "B", "C", "D"];
 
 const PESAN: Record<StatusKirim, string> = {
   aman: "Jawabanmu tersimpan otomatis.",
-  putus: "Internet terputus. Jawabanmu aman di perangkat ini, lanjutkan saja.",
+  putus: "Internet terputus. Lanjutkan saja, jawabanmu aman di perangkat ini. Sambungkan lagi sebelum waktunya habis.",
   mengumpulkan: "Mengumpulkan jawaban. Jangan tutup halaman ini.",
   "diambil-alih": "Ujian ini sudah dibuka di perangkat lain.",
 };
@@ -71,7 +71,7 @@ export function IsiLembarUjian({
         <h2 className="font-semibold text-teal-tua">
           Soal {nomor + 1} dari {soal.length}
         </h2>
-        <p id="pertanyaan" className="mt-3 text-lg whitespace-pre-wrap">
+        <p id="pertanyaan" className="mt-3 text-lg wrap-anywhere whitespace-pre-wrap">
           {ini.pertanyaan}
         </p>
 
@@ -92,7 +92,7 @@ export function IsiLembarUjian({
                 <span className="grid size-8 shrink-0 place-items-center rounded-full border border-papan font-semibold peer-checked:border-bata peer-checked:bg-bata peer-checked:text-white">
                   {LABEL[i]}
                 </span>
-                <span className="pt-1 whitespace-pre-wrap">{teks}</span>
+                <span className="pt-1 wrap-anywhere whitespace-pre-wrap">{teks}</span>
               </label>
             ))}
           </div>

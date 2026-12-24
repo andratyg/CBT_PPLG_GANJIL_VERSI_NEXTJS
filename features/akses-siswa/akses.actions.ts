@@ -3,8 +3,8 @@
 import { redirect } from "next/navigation";
 
 import { jawab, type HasilAksi } from "@/lib/aksi";
-import { lolosBatasIp } from "@/lib/batas-ip";
-import { hapusSesiUjian } from "@/lib/sesi-ujian";
+import { batalkanHitungan, lolosBatasIp } from "@/lib/batas-ip";
+import { hapusSesiUjian, kunciBrowserIni } from "@/lib/sesi-ujian";
 import { hapusSesiSiswa, pasangSesiSiswa, wajibSiswaBaru } from "@/lib/sesi-siswa";
 
 import { kodeBaruSchema, masukSiswaSchema } from "./akses.schema";
@@ -22,9 +22,11 @@ export async function masukSebagaiSiswa(
 
   const hasil = await jawab(async () => {
     await pasangSesiSiswa(await masukSiswa(isian.data.nis, isian.data.kode));
+    await kunciBrowserIni();
     return "";
   });
   if (!hasil.ok) return hasil;
+  await batalkanHitungan();
   redirect("/siswa");
 }
 

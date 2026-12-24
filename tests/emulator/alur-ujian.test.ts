@@ -89,6 +89,13 @@ describe("guru membuat ujian", () => {
     expect(await guru.aksi("bacaBerkasSoal", form)).toContain("Tidak ada soal di berkas ini");
   });
 
+  it("sesi guru yang habis tidak membuang soal yang sedang diketik", async () => {
+    const keluar = new Pengunjung();
+    keluar.alamat = `/guru/ujian/${ujian}/soal`;
+    const jawaban = await keluar.aksi("simpanDaftarSoal", ujian, []);
+    expect(jawaban).toContain("Masuk lagi di tab baru");
+  });
+
   it("guru lain tidak bisa membuka atau mengubahnya", async () => {
     for (const akhiran of ["", "/soal", "/atur", "/hasil"]) {
       expect((await guruLain.buka(`/guru/ujian/${ujian}${akhiran}`)).status).toBe(404);
@@ -162,10 +169,18 @@ describe("siswa mengerjakan", () => {
     }
   });
 
-  it("siswa yang halamannya tertutup bisa lanjut, dan yang lewat waktu tetap dinilai", async () => {
+  it("menekan Mulai lagi di browser yang sama bisa, walau jawaban pertama server hilang", async () => {
     await masuk(budi, BUDI);
     await budi.buka(`/siswa/token/${token}`);
-    await budi.kirim("Mulai sekarang");
+    // aksi() tidak menyimpan cookie, persis seperti jawaban yang tidak sampai.
+    await budi.aksi("mulaiUjian", token);
+    expect((await db().doc(`kuis/${ujian}/sesi/${BUDI}-1`).get()).exists).toBe(true);
+    await budi.buka(`/siswa/token/${token}`);
+    await budi.kirim("Lanjutkan");
+    expect(budi.alamat).toBe(`/siswa/ujian/${ujian}`);
+  });
+
+  it("siswa yang halamannya tertutup bisa lanjut, dan yang lewat waktu tetap dinilai", async () => {
     await budi.api(`/api/ujian/${ujian}`, "PUT", {
       urut: 1,
       jawaban: { [soal[0].id]: "B", [soal[1].id]: "A" },

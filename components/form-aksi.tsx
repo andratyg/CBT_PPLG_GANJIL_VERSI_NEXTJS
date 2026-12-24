@@ -1,14 +1,9 @@
 "use client";
 
-import {
-  startTransition,
-  useActionState,
-  useEffect,
-  useRef,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import type { HasilAksi } from "@/lib/aksi";
+import { usePakaiAksi } from "@/lib/pakai-aksi";
 
 import { Pesan, Tombol } from "./dasar";
 
@@ -31,26 +26,15 @@ export function FormAksi({
   className?: string;
   children?: ReactNode;
 }) {
-  const [hasil, kirim, menunggu] = useActionState(aksi, null);
-  const form = useRef<HTMLFormElement>(null);
+  const { hasil, menunggu, form } = usePakaiAksi(aksi);
+  const elemen = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
-    if (hasil?.ok && kosongkan) form.current?.reset();
+    if (hasil?.ok && kosongkan) elemen.current?.reset();
   }, [hasil, kosongkan]);
 
   return (
-    <form
-      ref={form}
-      // `action` dipakai kalau JavaScript belum siap. Sesudahnya onSubmit yang
-      // jalan, karena React mengosongkan isian setiap kali `action` selesai.
-      action={kirim}
-      onSubmit={(event) => {
-        event.preventDefault();
-        const isian = new FormData(event.currentTarget);
-        startTransition(() => kirim(isian));
-      }}
-      className={className}
-    >
+    <form ref={elemen} {...form} className={className}>
       {children}
       <Tombol gaya={gaya} disabled={menunggu}>
         {menunggu ? "Sebentar..." : tombol}

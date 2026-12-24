@@ -5,9 +5,9 @@ import { redirect } from "next/navigation";
 import { tokenSchema } from "@/features/kuis/kuis.schema";
 import { cariToken } from "@/features/kuis/kuis.service";
 import { jawab, PesanPengguna, type HasilAksi } from "@/lib/aksi";
-import { lolosBatasIp } from "@/lib/batas-ip";
+import { batalkanHitungan, lolosBatasIp } from "@/lib/batas-ip";
 import { wajibSiswa } from "@/lib/sesi-siswa";
-import { pasangSesiUjian, sesiUjianBrowser } from "@/lib/sesi-ujian";
+import { kunciBrowserIni, pasangSesiUjian } from "@/lib/sesi-ujian";
 
 import { mulaiSesi } from "./sesi.service";
 
@@ -21,6 +21,7 @@ export async function pakaiToken(_: HasilAksi, form: FormData): Promise<HasilAks
     return { ok: false, pesan: "Terlalu banyak yang mencoba. Tunggu 10 menit." };
   }
   if (!(await cariToken(token.data))) return { ok: false, pesan: TIDAK_ADA };
+  await batalkanHitungan();
   redirect(`/siswa/token/${token.data}`);
 }
 
@@ -35,10 +36,7 @@ export async function mulaiUjian(tokenMentah: string): Promise<HasilAksi> {
     if (!kuis) throw new PesanPengguna(TIDAK_ADA);
     tujuan = `/siswa/ujian/${kuis.id}`;
 
-    const pegang = await sesiUjianBrowser(kuis.id);
-    // Cookie bisa saja sisa siswa lain di komputer yang sama.
-    const kunci = pegang?.sesiId.startsWith(`${siswa.nis}-`) ? pegang.kunci : null;
-    const mulai = await mulaiSesi(kuis, siswa, kunci);
+    const mulai = await mulaiSesi(kuis, siswa, await kunciBrowserIni());
     if (mulai.selesai) tujuan += "/hasil";
     else {
       const { sesiId, kunci } = mulai;
