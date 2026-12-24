@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import type { JenisPelanggaran } from "./pengerjaan.schema";
+import { pernahDibuka, tandaiDibuka } from "./simpanan-lokal";
 
 /** Satu gerakan sering memicu beberapa kejadian sekaligus. Dihitung sekali. */
 const JEDA_MS = 2000;
@@ -17,9 +18,13 @@ const bisaLayarPenuh = () => document.fullscreenEnabled;
  */
 export function usePengawasan(
   aktif: boolean,
+  { kuisId, sesiId }: { kuisId: string; sesiId: string },
   lapor: (jenis: JenisPelanggaran) => void,
 ) {
   const [terbuka, setTerbuka] = useState(!aktif);
+  // Memuat ulang halaman menutup soal tanpa dicatat. Supaya itu tidak jadi
+  // jalan buat pindah tab, gerbangnya ikut diawasi sampai ada yang tercatat.
+  const [dimuatUlang] = useState(() => aktif && pernahDibuka(kuisId, sesiId));
   const [terakhir, setTerakhir] = useState<JenisPelanggaran | null>(null);
   const [gagal, setGagal] = useState(false);
   const dicatatPada = useRef(-Infinity);
@@ -32,10 +37,15 @@ export function usePengawasan(
     lapor(jenis);
   });
 
+  const diawasi = aktif && (terbuka || (dimuatUlang && terakhir === null));
   useEffect(() => {
-    if (!aktif || !terbuka) return;
+    if (!diawasi) return;
     let tunggu: ReturnType<typeof setTimeout>;
     const kendali = new AbortController();
+    const hentikan = () => {
+      clearTimeout(tunggu);
+      kendali.abort();
+    };
     const dengar = (
       sasaran: EventTarget,
       nama: string,
@@ -50,6 +60,14 @@ export function usePengawasan(
         if (!document.hasFocus()) catat("keluar-jendela");
       }, TUNGGU_FOKUS_MS);
     });
+    // Memuat ulang atau menutup halaman bukan pindah tab. Kalau halamannya
+    // kembali dari cache browser, siswa masuk lagi lewat tombol.
+    dengar(window, "pagehide", () => {
+      kendali.abort();
+      setTerbuka(false);
+    });
+    // Selagi di gerbang, soalnya tidak kelihatan. Jadi cukup yang di atas.
+    if (!terbuka) return hentikan;
     dengar(document, "fullscreenchange", () => {
       if (!layarPenuh()) catat("keluar-layar-penuh");
     });
@@ -62,21 +80,12 @@ export function usePengawasan(
     for (const nama of ["contextmenu", "dragstart"]) {
       dengar(document, nama, (event) => event.preventDefault());
     }
-    // Memuat ulang atau menutup halaman bukan pindah tab. Kalau halamannya
-    // kembali dari cache browser, siswa masuk lagi lewat tombol.
-    dengar(window, "pagehide", () => {
-      kendali.abort();
-      setTerbuka(false);
-    });
     dengar(window, "beforeprint", () => catat("cetak"));
     dengar(document, "keyup", (event) => {
       if ((event as KeyboardEvent).key === "PrintScreen") catat("tangkap-layar");
     });
-    return () => {
-      clearTimeout(tunggu);
-      kendali.abort();
-    };
-  }, [aktif, terbuka]);
+    return hentikan;
+  }, [diawasi, terbuka]);
 
   useEffect(
     () => () => {
@@ -92,6 +101,7 @@ export function usePengawasan(
         await document.documentElement.requestFullscreen();
       }
       setGagal(false);
+      tandaiDibuka(kuisId, sesiId);
       setTerbuka(true);
     } catch {
       setGagal(true);

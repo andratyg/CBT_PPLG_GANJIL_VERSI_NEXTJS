@@ -322,6 +322,73 @@ describe("anti-contek", () => {
     expect(laporan()).toHaveLength(0);
   });
 
+  const sembunyikan = async () => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    fireEvent(document, new Event("visibilitychange"));
+    Object.defineProperty(document, "hidden", { configurable: true, value: false });
+    await maju(3);
+  };
+
+  it("pindah tab setelah memuat ulang tetap tercatat, sekali", async () => {
+    pasang({ antiContek: true });
+    await sembunyikan();
+    expect(laporan()).toHaveLength(0);
+
+    await tekan("Masuk layar penuh");
+    cleanup();
+    pasang({ antiContek: true });
+    fireEvent(window, new Event("pagehide"));
+    await sembunyikan();
+    expect(laporan()).toHaveLength(0);
+    cleanup();
+    pasang({ antiContek: true });
+    await sembunyikan();
+    await sembunyikan();
+    expect(laporan()).toHaveLength(1);
+    expect(laporan()[0].isi).toMatchObject({ jenis: ["pindah-tab"] });
+    expect(screen.getByRole("alert").textContent).toMatch(/Pindah tab.*1 dari 3/);
+  });
+
+  it("pelanggaran yang belum terkirim tidak hilang karena memuat ulang", async () => {
+    await pasangTerawasi();
+    const normal = server;
+    server = () => Promise.reject(new TypeError("offline"));
+    keluarLayarPenuh();
+    await maju(3);
+    cleanup();
+
+    server = normal;
+    panggilan = [];
+    pasang({ antiContek: true });
+    await maju(1);
+    expect(laporan()[0].isi).toMatchObject({ jenis: ["keluar-layar-penuh"], dasar: 0 });
+    cleanup();
+
+    panggilan = [];
+    pasang({ antiContek: true, pelanggaran: 1 });
+    await maju(120);
+    expect(laporan()).toHaveLength(0);
+  });
+
+  it("yang sudah sampai lewat titipan, atau sudah dimaafkan guru, tidak dikirim lagi", async () => {
+    const simpan = (dasar: number) =>
+      localStorage.setItem(
+        "aksara:k1:111-1:lapor",
+        JSON.stringify({ dasar, jenis: ["cetak", "pindah-tab"] }),
+      );
+    simpan(0);
+    pasang({ antiContek: true, pelanggaran: 1 });
+    await maju(1);
+    expect(laporan()[0].isi).toMatchObject({ jenis: ["pindah-tab"], dasar: 1 });
+    cleanup();
+
+    panggilan = [];
+    simpan(2);
+    pasang({ antiContek: true, pelanggaran: 0 });
+    await maju(120);
+    expect(laporan()).toHaveLength(0);
+  });
+
   it("tanpa anti-contek tidak ada yang diawasi", async () => {
     pasang();
     fireEvent(document.body, new Event("paste", { cancelable: true, bubbles: true }));

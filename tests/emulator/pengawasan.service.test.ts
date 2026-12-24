@@ -330,4 +330,5 @@ it("cadangan bisa dipulihkan utuh ke database kosong, tanpa kode siswa", async (
     kodeHash: null,
   });
   expect(bacaCadangan('{"versi":1,"dibuat":"","dokumen":{"lain/x":{}}}').success).toBe(false);
+  expect(bacaCadangan(teks.slice(0, -20)).success).toBe(false);
 });

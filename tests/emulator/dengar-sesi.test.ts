@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { setLogLevel } from "firebase/firestore";
+import { disableNetwork, enableNetwork, setLogLevel } from "firebase/firestore";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 
 import { simpanPengguna } from "@/features/auth/auth.service";
@@ -7,6 +7,7 @@ import { dengarSesi } from "@/features/pengerjaan/dengar-sesi";
 import type { SesiPantau } from "@/features/pengerjaan/pantauan";
 import { adminAuth, db } from "@/lib/firebase-admin";
 import { clientAuth } from "@/lib/firebase-client";
+import { clientFirestore } from "@/lib/firestore-client";
 
 import { kosongkanFirestore } from "./bantuan";
 
@@ -36,7 +37,7 @@ beforeAll(async () => {
 afterEach(() => tunggu.splice(0).forEach((berhenti) => berhenti()));
 
 async function pantau(kuisId: string) {
-  const berubah = vi.fn<(semua: SesiPantau[]) => void>();
+  const berubah = vi.fn<(semua: SesiPantau[], terputus: boolean) => void>();
   const gagal = vi.fn();
   const tiket = await adminAuth().createCustomToken(guruId);
   const berhenti = await dengarSesi(kuisId, tiket, berubah, gagal);
@@ -46,12 +47,13 @@ async function pantau(kuisId: string) {
 
 it("guru menerima perubahan di ujiannya tanpa memuat ulang", async () => {
   const { berubah, gagal, berhenti } = await pantau("punyaku");
-  await vi.waitFor(() => expect(berubah).toHaveBeenLastCalledWith([]), 10_000);
+  await vi.waitFor(() => expect(berubah).toHaveBeenLastCalledWith([], false), 10_000);
 
   const waktu = new Date(5000);
   const sesi = db().doc("kuis/punyaku/sesi/1-1");
   await sesi.set({
     nis: "1",
+    nama: "Ani",
     percobaan: 1,
     status: "mengerjakan",
     batasPada: waktu,
@@ -62,21 +64,30 @@ it("guru menerima perubahan di ujiannya tanpa memuat ulang", async () => {
   });
   await vi.waitFor(
     () =>
-      expect(berubah).toHaveBeenLastCalledWith([
-        {
-          id: "1-1",
-          nis: "1",
-          percobaan: 1,
-          selesai: false,
-          batasPada: 5000,
-          tandaTerakhir: 5000,
-          terjawab: 1,
-          pelanggaran: [{ jenis: "cetak", pada: 5000 }],
-          dihentikan: null,
-        },
-      ]),
+      expect(berubah).toHaveBeenLastCalledWith(
+        [
+          {
+            id: "1-1",
+            nis: "1",
+            nama: "Ani",
+            percobaan: 1,
+            selesai: false,
+            batasPada: 5000,
+            tandaTerakhir: 5000,
+            terjawab: 1,
+            pelanggaran: [{ jenis: "cetak", pada: 5000 }],
+            dihentikan: null,
+          },
+        ],
+        false,
+      ),
     10_000,
   );
+  await disableNetwork(clientFirestore());
+  await vi.waitFor(() => expect(berubah.mock.lastCall![1]).toBe(true));
+  expect(berubah.mock.lastCall![0]).toHaveLength(1);
+  await enableNetwork(clientFirestore());
+  await vi.waitFor(() => expect(berubah.mock.lastCall![1]).toBe(false), 10_000);
   expect(gagal).not.toHaveBeenCalled();
 
   berhenti();

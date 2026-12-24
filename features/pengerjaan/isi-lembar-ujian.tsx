@@ -40,7 +40,7 @@ export function IsiLembarUjian({
 }) {
   const { jawaban, sisa, status, jawab, kumpulkan, pelanggaran, lapor } =
     usePengerjaan(sesi);
-  const pengawasan = usePengawasan(antiContek, lapor);
+  const pengawasan = usePengawasan(antiContek, sesi, lapor);
   const [nomor, setNomor] = useState(0);
   const [yakin, setYakin] = useState(false);
 

@@ -29,7 +29,9 @@ export function hitungNilai(
   const bobot = bobotSoal(daftar);
   let benar = 0;
   let jumlahPg = 0;
-  let poin = 0;
+  // Seperseratus poin, supaya nilai esai tetap bilangan bulat. Pecahan biasa
+  // bisa membuat 74,5 jadi 74,4999 lalu dibulatkan ke bawah.
+  let perseratus = 0;
   let poinMaks = 0;
   let menungguEsai = false;
 
@@ -38,22 +40,22 @@ export function hitungNilai(
     if (esaiTerisi(soal, jawaban)) {
       const nilai = nilaiEsai[soal.id];
       if (nilai === undefined) menungguEsai = true;
-      else poin += (bobot[i] * nilai) / 100;
+      else perseratus += bobot[i] * nilai;
     }
     if (soal.jenis !== "pg") return;
     jumlahPg += 1;
     if (jawaban[soal.id] === soal.kunci) {
       benar += 1;
-      poin += bobot[i];
+      perseratus += bobot[i] * 100;
     }
   });
 
   return {
     benar,
     jumlahPg,
-    poin,
+    poin: perseratus / 100,
     poinMaks,
-    nilai: poinMaks > 0 ? Math.round((100 * poin) / poinMaks) : 0,
+    nilai: poinMaks > 0 ? Math.round(perseratus / poinMaks) : 0,
     menungguEsai,
   };
 }

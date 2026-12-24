@@ -1,4 +1,10 @@
-import { kirimanSchema, type Kiriman } from "./pengerjaan.schema";
+import {
+  kirimanSchema,
+  laporanSchema,
+  type JenisPelanggaran,
+  type Kiriman,
+  type Laporan,
+} from "./pengerjaan.schema";
 
 const kunci = (kuisId: string, sesiId: string) => `aksara:${kuisId}:${sesiId}`;
 
@@ -22,9 +28,59 @@ export function tulisLokal(kuisId: string, sesiId: string, isi: Kiriman) {
   }
 }
 
+const kunciLapor = (kuisId: string, sesiId: string) => `${kunci(kuisId, sesiId)}:lapor`;
+const kunciDibuka = (kuisId: string, sesiId: string) => `${kunci(kuisId, sesiId)}:dibuka`;
+
+/** Pelanggaran yang belum sampai ke server waktu halaman dimuat ulang. */
+export function bacaAntrean(
+  kuisId: string,
+  sesiId: string,
+  tercatat: number,
+): JenisPelanggaran[] {
+  try {
+    const teks = localStorage.getItem(kunciLapor(kuisId, sesiId));
+    const { dasar, jenis } = laporanSchema
+      .pick({ dasar: true, jenis: true })
+      .parse(JSON.parse(teks ?? "null"));
+    // Sebagian bisa sudah sampai lewat titipan. Kalau hitungan server malah
+    // mundur, gurunya sudah membuka lagi dari nol.
+    return tercatat < dasar ? [] : jenis.slice(tercatat - dasar);
+  } catch {
+    return [];
+  }
+}
+
+export function tulisAntrean(kuisId: string, sesiId: string, isi: Laporan) {
+  try {
+    if (isi.jenis.length === 0) localStorage.removeItem(kunciLapor(kuisId, sesiId));
+    else localStorage.setItem(kunciLapor(kuisId, sesiId), JSON.stringify(isi));
+  } catch {
+    // Tetap dikirim selama halamannya terbuka.
+  }
+}
+
+/** true kalau soalnya sudah pernah tampil di browser ini. */
+export function pernahDibuka(kuisId: string, sesiId: string): boolean {
+  try {
+    return localStorage.getItem(kunciDibuka(kuisId, sesiId)) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function tandaiDibuka(kuisId: string, sesiId: string) {
+  try {
+    localStorage.setItem(kunciDibuka(kuisId, sesiId), "1");
+  } catch {
+    // Tidak apa-apa.
+  }
+}
+
 export function hapusLokal(kuisId: string, sesiId: string) {
   try {
     localStorage.removeItem(kunci(kuisId, sesiId));
+    localStorage.removeItem(kunciLapor(kuisId, sesiId));
+    localStorage.removeItem(kunciDibuka(kuisId, sesiId));
   } catch {
     // Tidak apa-apa.
   }

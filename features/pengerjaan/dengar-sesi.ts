@@ -18,6 +18,7 @@ const ms = (waktu: Timestamp) => waktu.toMillis();
 const jadiSesiPantau = (id: string, isi: DocumentData): SesiPantau => ({
   id,
   nis: isi.nis,
+  nama: isi.nama,
   percobaan: isi.percobaan,
   selesai: isi.status === "selesai",
   batasPada: ms(isi.batasPada),
@@ -31,18 +32,24 @@ const jadiSesiPantau = (id: string, isi: DocumentData): SesiPantau => ({
 
 /**
  * Mendengarkan semua sesi di satu ujian. Firestore cuma mengirim yang berubah,
- * jadi satu perubahan dihitung satu bacaan. Mengembalikan fungsi berhenti.
+ * jadi satu perubahan dihitung satu bacaan. `terputus` berarti internet guru
+ * yang putus, dan isinya yang terakhir diketahui. Mengembalikan fungsi berhenti.
  */
 export async function dengarSesi(
   kuisId: string,
   tiket: string,
-  berubah: (semua: SesiPantau[]) => void,
+  berubah: (semua: SesiPantau[], terputus: boolean) => void,
   gagal: () => void,
 ): Promise<() => void> {
   await signInWithCustomToken(clientAuth(), tiket);
   const lepas = onSnapshot(
     collection(clientFirestore(), "kuis", kuisId, "sesi"),
-    ({ docs }) => berubah(docs.map((d) => jadiSesiPantau(d.id, d.data()))),
+    { includeMetadataChanges: true },
+    ({ docs, metadata }) =>
+      berubah(
+        docs.map((d) => jadiSesiPantau(d.id, d.data())),
+        metadata.fromCache,
+      ),
     gagal,
   );
   return () => {

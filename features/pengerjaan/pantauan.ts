@@ -4,6 +4,7 @@ import type { JenisPelanggaran } from "./pengerjaan.schema";
 export type SesiPantau = {
   id: string;
   nis: string;
+  nama: string;
   percobaan: number;
   selesai: boolean;
   batasPada: number;

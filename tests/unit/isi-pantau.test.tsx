@@ -18,6 +18,7 @@ vi.mock("@/features/pengerjaan/pengawasan.actions", () => ({
 const sesi = (nis: string, ubahan: Partial<SesiPantau> = {}): SesiPantau => ({
   id: `${nis}-1`,
   nis,
+  nama: `Siswa ${nis}`,
   percobaan: 1,
   selesai: false,
   batasPada: 1_600_000,
@@ -28,13 +29,14 @@ const sesi = (nis: string, ubahan: Partial<SesiPantau> = {}): SesiPantau => ({
   ...ubahan,
 });
 const berhenti = vi.fn();
-let kirim: (semua: SesiPantau[]) => void;
+let kirim: (semua: SesiPantau[], terputus?: boolean) => void;
 let gagalkan: () => void;
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.mocked(dengarSesi).mockImplementation(async (_id, _tiket, berubah, gagal) => {
-    [kirim, gagalkan] = [berubah, gagal];
+    kirim = (semua, terputus = false) => berubah(semua, terputus);
+    gagalkan = gagal;
     return berhenti;
   });
 });
@@ -97,4 +99,18 @@ it("memberi tahu kalau sambungannya putus", async () => {
   await pasang([]);
   act(() => gagalkan());
   expect(screen.getByRole("alert").textContent).toMatch(/Muat ulang/);
+});
+
+it("internet guru yang putus tidak terlihat seperti semua siswa terputus", async () => {
+  await pasang([sesi("1")]);
+  expect(screen.queryByRole("alert")).toBeNull();
+  act(() => kirim([sesi("1")], true));
+  expect(screen.getByRole("alert").textContent).toMatch(/Internetmu terputus/);
+  act(() => kirim([sesi("1")]));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("siswa di luar daftar kelas tetap kelihatan", async () => {
+  await pasang([sesi("9")]);
+  expect(baris("Siswa 9").textContent).toMatch(/Mengerjakan/);
 });

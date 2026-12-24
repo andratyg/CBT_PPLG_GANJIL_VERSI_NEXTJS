@@ -62,6 +62,20 @@ describe("hitungNilai", () => {
       menungguEsai: false,
     });
   });
+  it("pecahan nilai esai tidak menggeser pembulatan", () => {
+    // 6 benar, ditambah 0,60 dan 0,85, dari 10 soal = 74,5. Dibulatkan jadi 75.
+    const soal = [
+      ...Array.from({ length: 8 }, (_, i) => pg(`s${i}`, "A")),
+      esai("e1"),
+      esai("e2"),
+    ];
+    const jawaban = Object.fromEntries(
+      soal.map(({ id }, i) => [id, i === 6 || i === 7 ? "B" : "A"]),
+    );
+    expect(hitungNilai(soal, jawaban, { e1: 60, e2: 85 }).nilai).toBe(75);
+    expect(hitungNilai(soal, jawaban, { e1: 59, e2: 85 }).nilai).toBe(74);
+  });
+
   it("esai yang tidak dijawab bernilai 0 dan tidak menunggu guru", () => {
     const soal = [pg("s1", "A"), esai("s2")];
     expect(hitungNilai(soal, { s1: "A", s2: "  " }, { s2: 100 })).toMatchObject({

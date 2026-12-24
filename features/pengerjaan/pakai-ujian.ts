@@ -9,7 +9,13 @@ import {
   type JenisPelanggaran,
   type Kiriman,
 } from "./pengerjaan.schema";
-import { bacaLokal, hapusLokal, tulisLokal } from "./simpanan-lokal";
+import {
+  bacaAntrean,
+  bacaLokal,
+  hapusLokal,
+  tulisAntrean,
+  tulisLokal,
+} from "./simpanan-lokal";
 
 const COBA_LAGI_MS = 15_000;
 const COBA_KUMPUL_MS = 5_000;
@@ -40,9 +46,10 @@ export function usePengerjaan({
   const [isi, setIsi] = useState(() => bacaLokal(kuisId, sesiId, server));
   const [sisa, setSisa] = useState(sisaDetik);
   const [status, setStatus] = useState<StatusKirim>("aman");
-  const [pelanggaran, setPelanggaran] = useState(pelanggaranAwal);
+  const [tertunda] = useState(() => bacaAntrean(kuisId, sesiId, pelanggaranAwal));
+  const [pelanggaran, setPelanggaran] = useState(pelanggaranAwal + tertunda.length);
   /** Pelanggaran yang belum sampai ke server, misalnya karena internet putus. */
-  const antrean = useRef<JenisPelanggaran[]>([]);
+  const antrean = useRef<JenisPelanggaran[]>([...tertunda]);
   const tercatat = useRef(pelanggaranAwal);
   const simpanSekarang = useRef(() => {});
   const isiTerbaru = useRef(isi);
@@ -91,6 +98,15 @@ export function usePengerjaan({
     }
   }, [kirim, tutup]);
 
+  const simpanAntrean = useCallback(
+    () =>
+      tulisAntrean(kuisId, sesiId, {
+        dasar: tercatat.current,
+        jenis: antrean.current.slice(0, 20),
+      }),
+    [kuisId, sesiId],
+  );
+
   // Kirim berkala. Jeda pertama diacak supaya satu kelas tidak bersamaan.
   useEffect(() => {
     let jadwal: ReturnType<typeof setTimeout>;
@@ -114,6 +130,7 @@ export function usePengerjaan({
           const hasil = (await jawaban.json()) as JawabanSimpan;
           antrean.current.splice(0, dilaporkan);
           tercatat.current = hasil.pelanggaran;
+          simpanAntrean();
           setPelanggaran(hasil.pelanggaran + antrean.current.length);
           if (hasil.selesai) return tutup();
           habisPada.current = performance.now() + hasil.sisaDetik * 1000;
@@ -141,7 +158,12 @@ export function usePengerjaan({
     };
     simpanSekarang.current = simpan;
 
-    jadwal = setTimeout(simpan, (0.3 + 0.7 * Math.random()) * JEDA_SIMPAN_DETIK * 1000);
+    jadwal = setTimeout(
+      simpan,
+      antrean.current.length > 0
+        ? 0
+        : (0.3 + 0.7 * Math.random()) * JEDA_SIMPAN_DETIK * 1000,
+    );
     window.addEventListener("online", simpan);
     window.addEventListener("pagehide", titip);
     return () => {
@@ -149,7 +171,7 @@ export function usePengerjaan({
       window.removeEventListener("online", simpan);
       window.removeEventListener("pagehide", titip);
     };
-  }, [kirim, tutup]);
+  }, [kirim, tutup, simpanAntrean]);
 
   useEffect(() => {
     habisPada.current ??= performance.now() + sisaDetik * 1000;
@@ -184,11 +206,15 @@ export function usePengerjaan({
     setIsi(baru);
   };
 
-  const lapor = useCallback((jenis: JenisPelanggaran) => {
-    antrean.current.push(jenis);
-    setPelanggaran((n) => n + 1);
-    simpanSekarang.current();
-  }, []);
+  const lapor = useCallback(
+    (jenis: JenisPelanggaran) => {
+      antrean.current.push(jenis);
+      simpanAntrean();
+      setPelanggaran((n) => n + 1);
+      simpanSekarang.current();
+    },
+    [simpanAntrean],
+  );
 
   return { jawaban: isi.jawaban, sisa, status, jawab, kumpulkan, pelanggaran, lapor };
 }

@@ -16,6 +16,7 @@ import { headerUnduhan } from "@/lib/unduhan";
 const pantau: SesiPantau = {
   id: "1-1",
   nis: "1",
+  nama: "Ani",
   percobaan: 1,
   selesai: false,
   batasPada: 1_000_000,

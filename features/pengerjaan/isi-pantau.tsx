@@ -49,6 +49,7 @@ export function IsiPantau({
   siswa: SiswaPantau[];
 }) {
   const [semua, setSemua] = useState<SesiPantau[] | null>(null);
+  const [terputus, setTerputus] = useState(false);
   const [gagal, setGagal] = useState(false);
   /** Jam server, karena jam laptop guru bisa meleset. */
   const [kini, setKini] = useState(0);
@@ -66,7 +67,15 @@ export function IsiPantau({
       selisih = kini - Date.now();
       setKini(kini);
       detak = setInterval(() => setKini(Date.now() + selisih), 1000);
-      const lepas = await dengarSesi(kuisId, tiket, setSemua, () => setGagal(true));
+      const lepas = await dengarSesi(
+        kuisId,
+        tiket,
+        (semua, terputus) => {
+          setSemua(semua);
+          setTerputus(terputus);
+        },
+        () => setGagal(true),
+      );
       if (batal) lepas();
       else berhenti = lepas;
     }
@@ -90,7 +99,12 @@ export function IsiPantau({
   if (!semua) return <p className="mt-8">Menyambungkan...</p>;
 
   const perSiswa = terbaruPerSiswa(semua);
-  const baris = siswa.map((s) => {
+  // Siswa yang baru ditambahkan atau pindah kelas setelah halaman ini dibuka.
+  const terdaftar = new Set(siswa.map((s) => s.nis));
+  const susulan = [...perSiswa.values()]
+    .filter((s) => !terdaftar.has(s.nis))
+    .map(({ nis, nama }) => ({ nis, nama, kelas: "Di luar daftar kelas" }));
+  const baris = [...siswa, ...susulan].map((s) => {
     const sesi = perSiswa.get(s.nis);
     return { ...s, sesi, status: statusPantau(sesi, kini) };
   });
@@ -110,6 +124,12 @@ export function IsiPantau({
 
   return (
     <>
+      {terputus && (
+        <p role="alert" className="mt-8 rounded-xl border border-bata-tua p-4">
+          <span className="font-semibold text-bata-tua">Internetmu terputus.</span> Status di
+          bawah ini belum tentu yang terbaru, dan akan menyusul sendiri begitu tersambung.
+        </p>
+      )}
       <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {ringkasan.map(([nama, angka]) => (
           <div key={nama} className="rounded-xl border border-garis bg-kartu p-4">

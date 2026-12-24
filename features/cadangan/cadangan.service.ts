@@ -55,7 +55,15 @@ const cadanganSchema = z.object({
   ),
 });
 
-export const bacaCadangan = (teks: string) => cadanganSchema.safeParse(JSON.parse(teks));
+export function bacaCadangan(teks: string) {
+  let isi: unknown = null;
+  try {
+    isi = JSON.parse(teks);
+  } catch {
+    // Unduhannya terpotong. Ditolak skema di bawah.
+  }
+  return cadanganSchema.safeParse(isi);
+}
 
 export async function databaseKosong(): Promise<boolean> {
   const isi = await Promise.all(
