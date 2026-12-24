@@ -1,9 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
-
 import { Isian, Kartu, Pesan, Tombol } from "@/components/dasar";
 import { FormAksi } from "@/components/form-aksi";
+import { usePakaiAksi } from "@/lib/pakai-aksi";
 
 import type { BarisImpor } from "./impor";
 import { periksaBerkas, simpanImpor } from "./impor.actions";
@@ -11,12 +10,16 @@ import { periksaBerkas, simpanImpor } from "./impor.actions";
 const LABEL = { baru: "Baru", berubah: "Berubah", sama: "Tidak berubah" };
 
 export function FormImpor() {
-  const [hasil, periksa, menunggu] = useActionState(periksaBerkas, null);
+  // Browser juga menolak mengirim berkas yang diubah setelah dipilih.
+  const { hasil, menunggu, form } = usePakaiAksi(
+    periksaBerkas,
+    "Berkasnya belum terkirim. Pilih ulang berkasnya, cek internetnya, lalu coba lagi.",
+  );
 
   return (
     <div className="mt-8 grid gap-6">
       <Kartu judul="1. Pilih berkas">
-        <form action={periksa} className="grid max-w-md gap-4">
+        <form {...form} className="grid max-w-md gap-4">
           <Isian label="Berkas .xlsx" name="berkas" type="file" accept=".xlsx" required />
           <Isian
             label="Kelas kalau kolom ROMBEL kosong"

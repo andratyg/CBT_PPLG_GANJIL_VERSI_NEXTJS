@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { jawab, type HasilAksi } from "@/lib/aksi";
-import { lolosBatasIp } from "@/lib/batas-ip";
+import { batalkanHitungan, lolosBatasIp } from "@/lib/batas-ip";
 import { hapusSesiUjian } from "@/lib/sesi-ujian";
 import { hapusSesiSiswa, pasangSesiSiswa, wajibSiswaBaru } from "@/lib/sesi-siswa";
 
@@ -25,6 +25,7 @@ export async function masukSebagaiSiswa(
     return "";
   });
   if (!hasil.ok) return hasil;
+  await batalkanHitungan();
   redirect("/siswa");
 }
 

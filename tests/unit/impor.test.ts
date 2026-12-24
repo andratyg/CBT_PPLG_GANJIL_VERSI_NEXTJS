@@ -52,6 +52,17 @@ describe("bacaBarisSiswa", () => {
     ]);
   });
 
+  it("menolak NIS panjang yang digitnya sudah dibulatkan Excel", () => {
+    const { siswa, masalah } = bacaBarisSiswa([
+      ["NIS", "NAMA", "ROMBEL"],
+      [999_999_999_999_999, "Ani", "XI A"],
+      [1234567890123456, "Budi", "XI A"],
+      ["1234567890123456", "Cici", "XI A"],
+    ]);
+    expect(siswa.map((s) => s.nis)).toEqual(["999999999999999", "1234567890123456"]);
+    expect(masalah).toEqual([{ baris: 3, pesan: expect.stringContaining("Teks") }]);
+  });
+
   it("memakai kelas bawaan kalau kolom rombel kosong atau tidak ada", () => {
     expect(
       bacaBarisSiswa([["NIS", "NAMA"], ["10000001", "Ani"]], "XI B").siswa[0].rombel,

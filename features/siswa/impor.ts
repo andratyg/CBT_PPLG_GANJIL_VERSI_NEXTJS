@@ -26,6 +26,9 @@ const KOLOM = {
 type NamaKolom = keyof typeof KOLOM;
 type Letak = Record<NamaKolom, number>;
 
+/** Excel cuma menyimpan 15 digit pertama kalau NIS-nya dianggap angka. */
+const digitHilang = (sel: unknown) => typeof sel === "number" && sel >= 1e15;
+
 const teks = (sel: unknown) => (sel == null ? "" : String(sel).trim());
 
 const judul = (sel: unknown) =>
@@ -76,6 +79,14 @@ export function bacaBarisSiswa(
     if (sel.every((s) => teks(s) === "")) return;
     // Baris contoh dari template yang lupa dihapus.
     if (/^contoh nama siswa/i.test(ambil("nama"))) return;
+
+    if (digitHilang(sel[kepala.letak.nis])) {
+      masalah.push({
+        baris,
+        pesan: "NIS sepanjang ini dibulatkan Excel. Ubah format selnya jadi Teks, lalu ketik ulang.",
+      });
+      return;
+    }
 
     const hasil = barisImporSchema.safeParse({
       nis: ambil("nis").replace(/\s+/g, ""),
